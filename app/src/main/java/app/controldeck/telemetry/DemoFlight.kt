@@ -94,7 +94,7 @@ object DemoFlight {
             g = 1f + fight * (2.6f + 2.2f * wave(t, 4f)), gPeak = if (t < 14f) 1.2f else 5.8f,
             boostEngaged = fight > 0.5f && wave(t, 6f) > 0.5f,
             boostReserve = 1f - fight * (0.5f + 0.35f * wave(t, 9f)), boostCritical = false,
-            altitude = if (jump) null else up * 700f, radarAltitude = up * 680f,
+            altitude = if (jump) null else up * 700f, radarAltitude = if (jump) null else up * 680f,
             verticalSpeed = if (t in 4f..12f) 85f else if (t in 52f..59f) -97f else if (up == 1f) 0.4f * wave(t, 8f) else 0f,
             atmosphere = 1.1f * (1 - up), heading = (t * 6f + 12f * wave(t, 13f) + 360f) % 360f,
             quantum = if (hull.kind == ShipKind.Ground) null else when {

@@ -71,7 +71,7 @@ internal class Flight(private val str: Strings, initial: Ship?) : State<Ship?> {
         boost.value = ship.boostReserve
         quantum.value = ship.quantum
         if (old == null || old.altitude != ship.altitude) altitude.value = ship.altitude?.let { str.distance(it.toDouble()) }
-        if (old?.radarAltitude != ship.radarAltitude) radarAltitude.value = str.distance(ship.radarAltitude.toDouble())
+        if (old == null || old.radarAltitude != ship.radarAltitude) radarAltitude.value = ship.radarAltitude?.let { str.distance(it.toDouble()) }
         if (old?.verticalSpeed != ship.verticalSpeed) vertical.value = "${str.decimal(ship.verticalSpeed)} ${str.metersPerSecond}"
         if (old == null || old.g != ship.g || old.gPeak != ship.gPeak) {
             val g = ship.g?.let(str::decimal)

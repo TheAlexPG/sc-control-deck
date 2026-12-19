@@ -85,7 +85,8 @@ class FrameMapper {
             boostReserve = if (i != null && i.hasBoost()) i.boost.reserves else null,
             boostCritical = i?.boost?.critical ?: false,
             altitude = if (i != null && i.hasAltitude()) i.altitude else null,
-            radarAltitude = i?.radarAltitude ?: 0f,
+            // With nothing below the ship the game sends the largest float there is, not an empty field.
+            radarAltitude = i?.radarAltitude?.takeIf { it.isFinite() && it < 1e9f },
             verticalSpeed = i?.verticalSpeedIndicator ?: 0f,
             atmosphere = i?.atmosphericDensity ?: 0f,
             heading = i?.heading ?: 0f,

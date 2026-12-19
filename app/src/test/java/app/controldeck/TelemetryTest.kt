@@ -50,6 +50,16 @@ class TelemetryTest {
         assertEquals(listOf(0f, 1f), ship.shieldFaces)
     }
 
+    /** Recorded in 5.0.205.33738: in open space the game reports 3.4028235e38 metres above ground. */
+    @Test fun thereIsNoGroundInOpenSpace() {
+        fun above(metres: Float) = FrameMapper().map(
+            vehicle { setFlight(Types.VehicleFlight.newBuilder().setInstruments(Types.VehicleFlightInstruments.newBuilder().setRadarAltitude(metres))) },
+        ).ship!!.radarAltitude
+        assertNull(above(Float.MAX_VALUE))
+        assertEquals(4.5f, above(4.5f)!!, 0f)
+        assertEquals(0f, above(0f)!!, 0f)
+    }
+
     @Test fun onFootThereIsNoShip() = assertNull(FrameMapper().map(contract(1, "A")).ship)
 
     @Test fun contractDetailsAreKeptUntilTheyChange() {

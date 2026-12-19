@@ -76,7 +76,8 @@ data class Ship(
     val boostReserve: Float? = null,
     val boostCritical: Boolean = false,
     val altitude: Float? = null,
-    val radarAltitude: Float = 0f,
+    /** Null in open space, where there is no ground below. */
+    val radarAltitude: Float? = null,
     val verticalSpeed: Float = 0f,
     val atmosphere: Float = 0f,
     val heading: Float = 0f,
