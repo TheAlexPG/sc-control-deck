@@ -11,17 +11,22 @@ class RouteTracker {
     private var ready = false
     private var length: Double? = null
     private var origin: String? = null
+    /** Game time and distance left, over the last second or so. */
+    private val way = ArrayDeque<Pair<Long, Double>>()
 
-    fun track(quantum: Quantum?, place: String?): Quantum? {
+    /** [at] is the game clock in milliseconds. */
+    fun track(quantum: Quantum?, place: String?, at: Long = 0): Quantum? {
         if (quantum == null) {
             ready = false
             length = null
             origin = null
+            way.clear()
             return null
         }
         if (quantum.phase != QuantumPhase.Traveling) {
             ready = true
             length = null
+            way.clear()
             if (place != null) origin = place
             return if (quantum.phase == QuantumPhase.Aligning) quantum.copy(origin = origin) else quantum
         }
@@ -31,7 +36,19 @@ class RouteTracker {
         return quantum.copy(
             origin = if (ready) origin else null,
             progress = if (total != null && left != null) (1 - left / total).toFloat().coerceIn(0f, 1f) else null,
+            metersPerSecond = speed(left, at),
         )
+    }
+
+    private fun speed(left: Double?, at: Long): Double? {
+        if (left == null) {
+            way.clear()
+            return null
+        }
+        if (way.lastOrNull()?.first != at) way.addLast(at to left)
+        while (way.size > 2 && at - way[1].first >= 1_000) way.removeFirst()
+        val (since, then) = way.first()
+        return if (at - since >= 250) ((then - left) * 1000 / (at - since)).takeIf { it > 0 } else null
     }
 }
 

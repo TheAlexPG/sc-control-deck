@@ -100,7 +100,7 @@ object DemoFlight {
             quantum = if (hull.kind == ShipKind.Ground) null else when {
                 t in 13f..34f -> Quantum(QuantumPhase.Off, 0f, 0f)
                 t in 35f..38f -> Quantum(QuantumPhase.Aligning, ramp(t, 35f, 37f), ramp(t, 35.5f, 38f), "Crusader", origin = "Hurston")
-                t in 38f..50f -> Quantum(QuantumPhase.Traveling, 1f, 1f, "Crusader", (50f - t) * 14f, (50f - t) * 2.1e9, (t - 38f) / 12f, "Hurston")
+                t in 38f..50f -> Quantum(QuantumPhase.Traveling, 1f, 1f, "Crusader", (50f - t) * 14f, (50f - t) * 2.1e9, (t - 38f) / 12f, "Hurston", 2.1e9)
                 t in 50f..53f -> Quantum(QuantumPhase.Cooldown, 0f, 0f)
                 else -> Quantum(QuantumPhase.Idle, 0f, 0f)
             },

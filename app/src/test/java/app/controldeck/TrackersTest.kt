@@ -30,6 +30,16 @@ class TrackersTest {
         assertNull(q.origin)
     }
 
+    /** Recorded on the way to Nyx I in 5.0.205.33738, where the game kept saying 238 m/s. */
+    @Test fun theJumpSpeedComesFromTheShrinkingDistance() {
+        val r = RouteTracker()
+        r.track(idle, "Stanton Gateway", 0)
+        assertNull(r.track(jump(14094494596.0), null, 105_500)!!.metersPerSecond)
+        val speed = r.track(jump(13742239256.0), null, 106_534)!!.metersPerSecond!!
+        assertEquals(340_672.0, speed / 1000, 100.0)
+        assertNull(r.track(idle, "Nyx I", 190_000)!!.metersPerSecond)
+    }
+
     @Test fun eachJumpStartsFromZero() {
         val r = RouteTracker()
         r.track(idle, "Hurston"); r.track(jump(1000.0), null); r.track(jump(10.0), null)

@@ -18,7 +18,7 @@ class FrameMapper {
     fun map(frame: TelemetryStreamResponse): DeckState {
         val pilot = if (frame.hasActor()) pilot(frame.actor) else null
         val ship = if (frame.hasVehicle() && frame.vehicle.hasState()) ship(frame.vehicle.state) else seated(frame)
-        val quantum = route.track(ship?.quantum, pilot?.location?.lastOrNull())
+        val quantum = route.track(ship?.quantum, pilot?.location?.lastOrNull(), frame.header.gameTimeUnixMs)
         return DeckState(
             link = LinkPhase.Live,
             inGame = frame.game.state == Types.GameState.GAME_STATE_IN_GAME,

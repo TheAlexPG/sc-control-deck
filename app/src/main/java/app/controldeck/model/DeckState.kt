@@ -38,6 +38,11 @@ data class Quantum(
     val progress: Float? = null,
     /** Where the jump began, when known. */
     val origin: String? = null,
+    /**
+     * How fast the way is really shrinking. During a jump the game freezes the ship's own speed at the
+     * value it had on entry, so that number must not be shown while this phase is Traveling.
+     */
+    val metersPerSecond: Double? = null,
 )
 
 /** Most urgent first. */
