@@ -194,7 +194,19 @@ interface Strings {
         val separator = if (locale.language == "uk") ',' else '.'
         return "$sign${tenths / 10}$separator${tenths % 10}"
     }
-    fun grouped(value: Long): String = String.format(locale, "%,d", value)
+    fun grouped(value: Long): String {
+        // The speed readout can change with every sample. Avoid a Formatter on that path.
+        val digits = value.toString()
+        val start = if (value < 0) 1 else 0
+        if (digits.length - start <= 3) return digits
+        val separator = if (locale.language == "uk") '\u2009' else ','
+        return buildString {
+            for (i in digits.indices) {
+                if (i > start && (digits.length - i) % 3 == 0) append(separator)
+                append(digits[i])
+            }
+        }
+    }
     fun percent(ratio: Float): String = "${(ratio * 100).toInt()}%"
     fun clock(seconds: Float): String {
         val t = seconds.toInt()

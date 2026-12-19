@@ -2,22 +2,25 @@ package app.controldeck.ui
 
 import android.os.SystemClock
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
-import app.controldeck.model.Quantum
-import app.controldeck.model.QuantumPhase
-import app.controldeck.model.Ship
+import app.controldeck.model.*
 import app.controldeck.text.Strings
 import kotlin.math.roundToInt
 
 /**
  * Split a telemetry sample once, before Compose observes it. Updating heading cannot invalidate
- * the shield geometry, fuel, altimeter or their semantics. The whole ship is for discrete flags.
+ * the shield geometry, fuel, altimeter or their semantics.
  */
 @Stable
-internal class Flight(private val str: Strings, initial: Ship?) : State<Ship?> {
-    private val current = mutableStateOf<Ship?>(null)
-    override val value get() = current.value
+internal class Flight(private val str: Strings, initial: Ship?) {
+    // Keep the keyboard, lamp rack and layout selectors asleep on continuous samples.
+    data class Flags(
+        val reported: Boolean, val kind: ShipKind, val faceCount: Int, val lamps: List<Lamp>,
+        val gear: Deploy?, val lights: Boolean, val mode: MasterMode?, val phase: QuantumPhase?,
+        val boostEngaged: Boolean, val boostCritical: Boolean,
+    )
+    private var previous: Ship? = null
+    val flags = mutableStateOf<Flags?>(null)
     val speed = mutableStateOf("")
     private var lastSpeed: Int? = null
     val heading = mutableStateOf("")
@@ -49,9 +52,14 @@ internal class Flight(private val str: Strings, initial: Ship?) : State<Ship?> {
     init { update(initial) }
 
     fun update(ship: Ship?) {
-        val old = current.value
+        val old = previous
         if (ship === old) return
-        current.value = ship
+        previous = ship
+        flags.value = ship?.let {
+            val count = it.shieldFaces.size.takeIf { n -> n > 0 } ?: if (it.shieldLevel != null) 1 else 0
+            Flags(it.reported, it.kind, count, it.lamps, it.gear, it.lights, it.mode,
+                it.quantum?.phase, it.boostEngaged, it.boostCritical)
+        }
         if (ship == null) return
         // The flight computer freezes the conventional speed at quantum entry.
         val velocity = if (ship.quantum?.phase == QuantumPhase.Traveling) {
@@ -59,7 +67,7 @@ internal class Flight(private val str: Strings, initial: Ship?) : State<Ship?> {
         } else ship.speed.roundToInt()
         if (velocity != lastSpeed) {
             lastSpeed = velocity
-            speed.value = velocity?.toString().orEmpty()
+            speed.value = velocity?.let { str.grouped(it.toLong()) }.orEmpty()
         }
         val bearing = ship.heading.roundToInt()
         if (old?.heading?.roundToInt() != bearing) {
@@ -68,9 +76,10 @@ internal class Flight(private val str: Strings, initial: Ship?) : State<Ship?> {
         hull.value = ship.hull
         val reset = old?.className != ship.className || old.shieldFaces.size != ship.shieldFaces.size
         val now = SystemClock.elapsedRealtime()
+        val shieldsOff = ship.shieldsOff
         for (i in faces.indices) {
             // No level at all while the shields are off: an empty frame and the word "off", not a red zero.
-            val level = if (ship.shieldsOff) null
+            val level = if (shieldsOff) null
                 else if (i == 0 && ship.shieldFaces.isEmpty()) ship.shieldLevel else ship.shieldFaces.getOrNull(i)
             faces[i].sample(level, now, reset)
         }

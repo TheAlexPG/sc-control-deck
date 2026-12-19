@@ -29,17 +29,17 @@ private val gap = Arrangement.spacedBy(10.dp)
 @Composable
 internal fun FlightScreen(frame: State<DeckState>, model: DeckViewModel, ship: Flight, threats: List<Threat>) {
     val pins by model.pins.collectAsStateWithLifecycle()
-    val aboard by ship.select { it != null }
+    val aboard by ship.flags.select { it != null }
     if (!aboard) {
         NoShip(frame, model)
         return
     }
     val family = LocalDeckStyle.current.hero.bridge
     val clock = LocalAssembly.current
-    val reported by ship.select { it?.reported == true }
-    val lamps by ship.select { it?.lamps.orEmpty() }
-    val journey by ship.select {
-        it?.quantum?.phase == QuantumPhase.Aligning || it?.quantum?.phase == QuantumPhase.Traveling
+    val reported by ship.flags.select { it?.reported == true }
+    val lamps by ship.flags.select { it?.lamps.orEmpty() }
+    val journey by ship.flags.select {
+        it?.phase == QuantumPhase.Aligning || it?.phase == QuantumPhase.Traveling
     }
     // Keep the same cached bezel under the release wave, even when the route card closes.
     val wide = journey || LocalElectronics.current?.warp?.active == true
@@ -71,7 +71,7 @@ internal fun FlightScreen(frame: State<DeckState>, model: DeckViewModel, ship: F
 @Composable
 private fun Services(ship: Flight, journey: Boolean, modifier: Modifier) {
     val clock = LocalAssembly.current
-    val hasDrive by ship.select { it?.quantum != null }
+    val hasDrive by ship.flags.select { it?.phase != null }
     val family = LocalDeckStyle.current.hero.bridge
     val titled = !journey && family in listOf(Bridge.Freight, Bridge.Workshop, Bridge.Driver)
     Column(modifier, gap) {
@@ -109,7 +109,7 @@ private fun KeyBank(model: DeckViewModel, ship: Flight, actions: List<DeckAction
         Row(Modifier.width(width).fillMaxHeight(), Arrangement.spacedBy(7.dp)) {
             actions.forEachIndexed { index, action ->
                 key(action.id) {
-                    val on by ship.select { it != null && isOn(action.id, it) }
+                    val on by ship.flags.select { it != null && isOn(action.id, it) }
                     val position = clock?.keyPosition(index, actions.size) ?: (index+.5f)/actions.size
                     Box(Modifier.weight(1f).fillMaxHeight().ignite(clock, position)) {
                         ActionPad(action, model, Modifier.fillMaxSize(), on = on, legend = legend)
@@ -125,10 +125,10 @@ private fun KeyBank(model: DeckViewModel, ship: Flight, actions: List<DeckAction
 private fun legendStyle(size: TextUnit) = TextStyle(fontSize = size, fontWeight = FontWeight.Bold,
     fontFamily = DeckFonts.SofiaSemiCondensed, lineHeight = size * 1.14f, textAlign = TextAlign.Center)
 
-private fun isOn(id: String, ship: Ship) = when (id) {
+private fun isOn(id: String, ship: Flight.Flags) = when (id) {
     "v_toggle_landing_system", "v_deploy_landing_system" -> ship.gear == Deploy.Deployed
     "v_lights" -> ship.lights
-    "v_toggle_qdrive_engagement" -> ship.quantum?.phase == QuantumPhase.Traveling
+    "v_toggle_qdrive_engagement" -> ship.phase == QuantumPhase.Traveling
     "v_master_mode_set_scm" -> ship.mode == MasterMode.Scm
     "v_master_mode_set_stealth" -> ship.mode == MasterMode.Stealth
     else -> false

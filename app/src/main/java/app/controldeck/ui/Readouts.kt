@@ -93,8 +93,8 @@ internal fun Reserves(ship: Flight, modifier: Modifier, compact: Boolean = false
         val row = Modifier.weight(1f).fillMaxWidth()
         LiveGauge(str.hydrogen, ship.hydrogen, row)
         LiveGauge(str.quantumFuel, ship.quantumFuel, row)
-        val engaged by ship.select { it?.boostEngaged == true }
-        val critical by ship.select { it?.boostCritical == true }
+        val engaged by ship.flags.select { it?.boostEngaged == true }
+        val critical by ship.flags.select { it?.boostCritical == true }
         LiveGauge(if (engaged) str.boostOn else str.boost, ship.boost, row, critical)
     }
 }
@@ -163,7 +163,8 @@ internal fun QuantumPanel(ship: Flight, modifier: Modifier) {
     val str = LocalStrings.current
     val c = LocalDeckStyle.current.colors
     val q = ship.quantum
-    val phase = q.select { it?.phase }.value ?: return
+    val phase = ship.flags.select { it?.phase }.value ?: return
+    val progress = q.select { it?.progress }
     val aligning = phase == QuantumPhase.Aligning
     val traveling = phase == QuantumPhase.Traveling
     val style = LocalDeckStyle.current
@@ -178,7 +179,6 @@ internal fun QuantumPanel(ship: Flight, modifier: Modifier) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             FitText(str.quantum(phase), Modifier.weight(1f), 20.sp, c.accent)
             if (traveling) {
-                val progress = q.select { it?.progress }
                 LiveText(progress.select { it?.let(str::percent).orEmpty() },
                     Modifier.size(76.dp, 26.dp), c.accent, 20.sp, align = TextAlign.End)
             }
@@ -209,8 +209,8 @@ internal fun QuantumPanel(ship: Flight, modifier: Modifier) {
                 drawCircle(c.accent, 3*d, end)
                 // A missing starting sample never implies zero progress.
                 if (!traveling) return@onDrawBehind
-                val progress = q.value?.progress ?: return@onDrawBehind
-                val at = start + (end-start) * progress.coerceIn(0f,1f)
+                val share = progress.value ?: return@onDrawBehind
+                val at = start + (end-start) * share.coerceIn(0f,1f)
                 drawLine(c.accent, start, at, 5*d)
                 drawCircle(c.panel, span*.56f, at)
                 rotate(90f, at) {

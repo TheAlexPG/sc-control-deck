@@ -79,7 +79,7 @@ fun DeckApp(model: DeckViewModel) {
                 val assembly = motion?.takeIf {
                     if (incoming) it.passage == Passage.Board else it.passage == Passage.Leave
                 }
-                val lights = electronics(scene.style, frame, settings.effects, assembly)
+                val lights = electronics(scene.style, frame, settings.effects, scene.screen == Screen.Flight && incoming, assembly)
                 CompositionLocalProvider(LocalDeckStyle provides scene.style, LocalElectronics provides lights,
                     LocalSurfaceBatch provides scene.surfaces, LocalAssembly provides assembly) {
                     val modifier = Modifier.matchParentSize().onGloballyPositioned { scene.surfaces.placed.complete(Unit) }
@@ -109,12 +109,14 @@ private fun DeckScene(
                     Screen.Flight -> {
                         val strings = LocalStrings.current
                         val flight = remember(strings) { Flight(strings, model.state.value.ship) }
+                        val lights = rememberUpdatedState(LocalElectronics.current)
                         if (scene === nav.current) LaunchedEffect(flight) {
                             snapshotFlow { frame.value }.collect { state ->
                                 // Keep the last real sample through SeatWatch's one-second grace
                                 // period. Left retires this scene, including the retained sample.
                                 if (state.ship != null || state.link != LinkPhase.Live || state.pilot == null)
                                     flight.update(state.ship)
+                                    lights.value?.follow(state)
                             }
                         }
                         FlightScreen(frame, model, flight, threats)
@@ -144,7 +146,6 @@ private fun Header(frame: State<DeckState>, screen: Screen, select: (Screen) -> 
     val name by frame.select { it.ship?.name ?: it.pilot?.name?.takeIf(String::isNotBlank) ?: str.deckName }
     Box(Modifier.fillMaxWidth().height(62.dp).surface(s, Surface.Header)) {
         FrameLight(Modifier.matchParentSize())
-        Relay(Modifier.align(Alignment.BottomStart).padding(start = 20.dp).size(52.dp, 7.dp))
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             FitText(name, Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 6.dp), max = 25.sp, lines = 2,
                 weight = FontWeight.Bold, font = if (name.length > 30) DeckFonts.SofiaSemiCondensed else s.body)

@@ -10,8 +10,8 @@ import app.controldeck.style.HeroKind.*
 import kotlin.math.sin
 import kotlin.random.Random
 
-/** Driven by the existing 42 ms electronics tick. Only the drawing layer observes age.
- * The cached bezel and the airframe echo wake up just for the few frames of a fault. */
+/** Only the tunnel draw node observes age. The enclosing instrument layer observes
+ * slip, which stays at zero between faults. Active changes only at phase boundaries. */
 internal class QuantumMotion(private val kind: HeroKind) {
     private val wear = when (kind) {
         Porcelain -> .09f
@@ -31,6 +31,7 @@ internal class QuantumMotion(private val kind: HeroKind) {
     }
     private var entry = false
     private var nextFault = 0f
+    private var major = false
     private var duration = 0f
     private var direction = 1f
     private var start = 0f
@@ -63,13 +64,14 @@ internal class QuantumMotion(private val kind: HeroKind) {
         age = -1f
         nextFault = 2.1f + Random.nextFloat()*2.9f
         start = -1f
-        if (entry) fault(.12f)
+        if (entry) fault(.09f, true)
     }
 
-    private fun fault(at: Float) {
+    private fun fault(at: Float, big: Boolean) {
         start = at
-        duration = .13f + .10f*wear + .06f*Random.nextFloat()
-        lane = .22f + .56f*Random.nextFloat()
+        major = big
+        duration = (if (big) .22f else .12f) + .075f*wear + .04f*Random.nextFloat()
+        lane = .21f + .53f*Random.nextFloat()
         direction = if (Random.nextBoolean()) 1f else -1f
     }
 
@@ -86,14 +88,14 @@ internal class QuantumMotion(private val kind: HeroKind) {
         if (release == exiting && age >= 0f && t-age < .034f) return
         if (!active) active = true
         val dt = if (age < 0f) 0f else (t-age).coerceIn(0f,.1f)
-        if (release && !exiting) fault(.045f)
+        if (release && !exiting) fault(.045f, true)
         exiting = release
         if (!release) {
             // DemoFlight compresses a 168 s ETA into twelve seconds of wall time.
             val left = if (demo && drive?.progress != null) (1f-drive.progress)*12f else drive?.etaSeconds ?: 5f
             brake = 1f - left.ease(0f,5f)
             if (t >= nextFault) {
-                fault(t)
+                fault(t, Random.nextFloat() < .14f + wear*.16f)
                 nextFault = t + 2.25f + Random.nextFloat()*4.1f
             }
         }
@@ -105,11 +107,10 @@ internal class QuantumMotion(private val kind: HeroKind) {
         burst = if (launch) t.ease(.18f,.31f)*(1f-t.ease(.32f,1.05f)) else 0f
         val p = if (start < 0f) 1f else (t-start)/duration
         val kick = p.ease(0f,.22f)*(1f-p.ease(.46f,1f))
-        val strong = release || launch && t < 1f
-        val fault = wear * kick * if (strong) 1.32f else .86f
-        slip = direction * fault * (1f-1.34f*p.ease(.46f,.71f))
+        val fault = kick * if (major) .64f + .5f*wear else .47f*wear
+        slip = if (kick == 0f) 0f else direction * fault * (1f-1.34f*p.ease(.46f,.71f))
         val sag = if (kind == Salvage || kind == Tool) .96f else .57f
-        power = ((.96f + .04f*sin(flow*(3f+wear*5f))) * (1f-sag*fault)).coerceIn(.035f,1f)
+        power = ((.96f + .04f*sin(flow*(3f+wear*5f))) * (1f-sag*fault*wear)).coerceIn(.035f,1f)
         age = t
     }
 }

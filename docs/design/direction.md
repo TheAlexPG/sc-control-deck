@@ -58,6 +58,12 @@ Keep the six assemblies and the reach of the third pass. Carry the construction 
 
 ## Interaction
 
-On boarding, the header, gauge and panel lights wake in sequence. At rest only an occasional small reflection or relay moves. The drive charges the rails, sends light around the instrument during travel and bleeds it away on arrival. A hit interrupts the light on its own side. Alarms take priority over decoration. Live figures, alerts and controls stay available throughout. Normal systems get a compact light and a name. Trouble gets a distinct mark, colour and word.
+On boarding, the header, gauge and panel lights wake in sequence. At rest the deck is still. During alignment the two banks around the ship follow spool and calibration. The rim shows the journey during travel and the glass fades on arrival. A hit interrupts the light on its own side. Alarms take priority over decoration. Live figures, alerts and controls stay available throughout. Normal systems get a compact light and a name. Trouble gets a distinct mark, colour and word.
 
 Systems becomes a bank of readable switch states and weapon stations. Pilot puts vitals, surroundings and mission progress on one console. Actions pairs each command with its pin. Style is a showroom of miniature instrument faces. Link puts language within one tap of the setup instructions and keeps the unofficial notice visible. English and Ukrainian share the same clearances.
+
+## Eighth pass · warp inside the instrument
+
+For each size and style, paint four bitmaps once — the maker’s collar, radial trails, edge light and shock wave. A fixed layer clips the glass to the bezel. At 25 fps only the tunnel draw layer reads the clock. Three collars and four sets of trails grow with the square of their age from a point ahead of the nose. Reuse the wave twice at entry and arrival.
+
+Keep the progress rim on telemetry. A fault replays a narrow strip of the recorded instrument with the red and cyan channels offset. The soft pools, figures and alarms stay outside that strip. Never feed the warp clock into panel lights, the keyboard or layout. Idle and alignment need no timer.

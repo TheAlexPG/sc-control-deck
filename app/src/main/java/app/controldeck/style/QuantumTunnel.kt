@@ -1,47 +1,28 @@
 package app.controldeck.style
 
+import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
+import android.graphics.RectF
 import android.graphics.Shader
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.toArgb
 import app.controldeck.style.HeroKind.*
 import kotlin.math.*
 
-/**
- * The glass is clipped to the actual aperture, then drawn in thousandths of its
- * two radii. Each depth plane reuses the same tooling, including its highlights.
- * No bitmap, shader, path, particle or paint is constructed by the draw loop.
- */
+/** One set of prints per instrument. The parent display list owns the aperture clip. */
 internal class QuantumTunnel(private val b: Bezel, colors: DeckColors) {
+    val aperture = b.arc(.936f)
+    private val bounds = RectF(-1150f, -1150f, 1150f, 1150f)
+    private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val collar: Bitmap
+    private val rays: Bitmap
+    private val edge: Bitmap
+    private val wave: Bitmap
     private val kind = b.kind
-    private val aperture = b.arc(.932f).asAndroidPath()
-    private val main = colors.accent.toArgb()
-    private val trim = colors.secondary.toArgb()
-    private val white = colors.ink.toArgb()
-    private val base = (if (kind == Porcelain) colors.panel else colors.ground).toArgb()
-    private val metal = if (kind == Porcelain) 0xff859ba3.toInt() else main
-    private val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeJoin = Paint.Join.ROUND }
-    private val bloom = Paint().apply {
-        shader = RadialGradient(0f,0f,1000f,
-            intArrayOf(metal and 0xffffff, metal and 0xffffff, metal, metal and 0xffffff),
-            floatArrayOf(0f,.38f,.76f,1f), Shader.TileMode.CLAMP)
-    }
-    private val shadow = Paint().apply {
-        shader = RadialGradient(0f,0f,1000f, intArrayOf(base,base,base and 0xffffff),
-            floatArrayOf(0f,.68f,1f), Shader.TileMode.CLAMP)
-    }
-    private val scan = Paint().apply {
-        shader = LinearGradient(0f,-170f,0f,0f,metal and 0xffffff,metal,Shader.TileMode.CLAMP)
-    }
-    private val body = Path()
-    private val seam = Path()
-    private val inlay = Path()
-    private val spark = Path()
     private val rotation = when (kind) {
         Orbit -> 17f
         Porcelain -> -12f
@@ -66,6 +47,96 @@ internal class QuantumTunnel(private val b: Bezel, colors: DeckColors) {
         Crystal -> .59f
         Carrier -> .62f
         Visor -> .82f
+    }
+
+    init {
+        val art = TunnelArt(b, colors)
+        collar = art.print(art::collar)
+        rays = art.print(art::rays)
+        edge = art.print(art::edge)
+        wave = art.print(art::wave)
+    }
+
+    private fun Canvas.stamp(image: Bitmap, alpha: Float, radius: Float = 1f, angle: Float = 0f) {
+        if (alpha <= .003f) return
+        paint.alpha = (255f * alpha).toInt().coerceAtMost(255)
+        save()
+        scale(radius, radius)
+        if (angle != 0f) rotate(angle)
+        drawBitmap(image, null, bounds, paint)
+        restore()
+    }
+
+    // Everything moves away from the same point just above the nose. Stagger the
+    // two trains so an entire collar can pass the rim without a lull in the rays.
+    fun draw(canvas: Canvas, age: Float, flow: Float, brake: Float, collapse: Float, burst: Float,
+             exiting: Boolean, power: Float) = with(canvas) {
+        val release = if (exiting) (age/.82f).coerceIn(0f,1f) else 0f
+        val opacity = 1f-release
+        val light = power * (1f-.88f*collapse) * (1f-release*release)
+        val surge = burst + 4f*release*opacity
+        save()
+        translate(b.centre.x, b.centre.y)
+        scale(b.x/1000f, b.y/1000f)
+        val glow = if (exiting) .56f*(1f-age/3f).coerceAtLeast(0f) else 0f
+        stamp(edge, glow + light*(.76f+.10f*sin(flow*pace*7f)) + .6f*surge)
+        if (opacity > 0f) {
+            save()
+            translate(0f, -148f)
+            val expansion = 1f-.13f*brake + .56f*release + .26f*burst
+            val turn = rotation*flow
+            for (i in 0..2) {
+                val z = (flow*pace + i/3f)%1f
+                val radius = (.075f + 1.76f*z*z)*expansion
+                val fade = min(1f,z*2.6f) * min(1f,(1f-z)*5f)
+                stamp(collar, light*fade*(.79f+.42f*surge), radius,
+                    if (rotation == 0f) 0f else turn + i*120f)
+            }
+            for (i in 0..3) {
+                val z = (flow*(.75f+.52f*pace) + i*.25f)%1f
+                val radius = (.05f + 2.1f*z*z)*expansion
+                val fade = min(1f,z*2.85f) * min(1f,(1f-z)*6f)
+                stamp(rays, light*fade*(.94f+.54f*surge), radius, i*137.51f - turn*.32f)
+            }
+            if (collapse > 0f || burst > 0f || exiting) {
+                val r = when {
+                    exiting -> .17f + 2.18f*release
+                    age < .24f -> 1.35f - age*5.25f
+                    else -> .09f + (age-.24f)*3.1f
+                }
+                val flash = if (exiting) min(1f,opacity*2f) else max(collapse,burst)
+                stamp(wave, flash, r)
+                stamp(wave, flash*.72f, r*.68f)
+            }
+            restore()
+        }
+        restore()
+    }
+}
+
+/** All paths, gradients and repeated details are rasterised here, never in draw(). */
+private class TunnelArt(private val b: Bezel, colors: DeckColors) {
+    private val kind = b.kind
+    private val main = colors.accent.toArgb()
+    private val trim = colors.secondary.toArgb()
+    private val white = if (kind == Porcelain) 0xffffffff.toInt() else colors.ink.toArgb()
+    private val metal = if (kind == Porcelain) 0xff54858e.toInt() else main
+    private val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeJoin = Paint.Join.ROUND }
+    private val body = Path()
+    private val seam = Path()
+    private val inlay = Path()
+    private val spark = Path()
+
+    // Four ARGB prints, bounded even on a large external display.
+    fun print(paint: (Canvas) -> Unit): Bitmap {
+        val side = (2.3f * max(b.x,b.y)).roundToInt().coerceIn(1,768)
+        val bitmap = Bitmap.createBitmap(side,side,Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.translate(side*.5f,side*.5f)
+        canvas.scale(side/2300f,side/2300f)
+        paint(canvas)
+        bitmap.prepareToDraw()
+        return bitmap
     }
 
     init {
@@ -246,22 +317,6 @@ internal class QuantumTunnel(private val b: Bezel, colors: DeckColors) {
         inlay.cast(count)
     }
 
-    private val trails = when (kind) {
-        Visor -> 46
-        Carrier, Salvage, Crystal -> 30
-        Porcelain, Filigree, Seed, Nacelle -> 12
-        else -> 22
-    }
-    private val lane = FloatArray(trails) { .19f + .72f*((it*37+11)%47)/47f }
-    private val offset = FloatArray(trails) { (it*.618034f)%1f }
-    private val rate = FloatArray(trails) { (.68f+(it*13%23)*.025f) * (.48f+pace) }
-    private val shard = Path().apply {
-        moveTo(0f,0f)
-        lineTo(30f,-72f)
-        lineTo(-32f,-318f)
-        close()
-    }
-
     private fun ink(color: Int, alpha: Float, width: Float = 0f): Paint {
         pen.color = color
         pen.alpha = (alpha * 255).toInt().coerceIn(0,255)
@@ -270,165 +325,133 @@ internal class QuantumTunnel(private val b: Bezel, colors: DeckColors) {
         return pen
     }
 
-    private fun Canvas.planes(flow: Float, brightness: Float) {
-        val count = when (kind) {
-            Visor, Porcelain, Filigree, Seed, Crystal, Nacelle -> 2
-            Orbit, Carrier -> 4
-            else -> 3
+    fun collar(canvas: Canvas) = with(canvas) {
+        val weight = when (kind) {
+            Armour, Jaws, Tool -> 32f
+            Salvage, Cargo, Carrier -> 22f
+            Porcelain, Filigree -> 11f
+            else -> 16f
         }
-        for (i in 0 until count) {
-            val z = (flow*pace+i.toFloat()/count)%1f
-            val distance = z*z
-            val radius = .26f + 1.04f*distance
-            val light = brightness * (z*3f).coerceAtMost(1f) * ((1f-z)*5f).coerceAtMost(1f)
-            save()
-            translate(0f,-320f + distance*540f)
-            scale(radius,radius)
-            if (rotation != 0f) rotate(rotation*flow + i*360f/count)
-            val weight = when (kind) {
-                Armour, Jaws, Tool -> 32f
-                Salvage, Cargo, Carrier -> 20f
-                Porcelain, Filigree -> 9f
-                else -> 14f
-            }
-            val surface = when (kind) {
-                Armour, Tool, Jaws -> .54f
-                Filigree, Crystal -> .18f
-                else -> .32f
-            }
-            drawPath(body,ink(metal,light*surface))
-            drawPath(seam,ink(metal,.105f*light,weight*4f))
-            // A hair of colour separation on the moving edge, even between faults.
-            val parallax = (5f+pace*13f)*sin(flow*2.9f+z*4f)
-            translate(parallax,0f)
-            drawPath(seam,ink(trim,light*.37f,weight*.92f))
-            translate(-parallax,0f)
-            drawPath(seam,ink(metal,light*.82f,weight))
-            drawPath(inlay,ink(trim,light))
-            drawPath(spark,ink(if (kind == Porcelain) 0xffffffff.toInt() else white,light*.89f,12f))
-            restore()
+        val surface = when (kind) {
+            Armour, Tool, Jaws -> .58f
+            Filigree, Crystal -> .23f
+            else -> .4f
         }
+        drawPath(body,ink(metal,surface))
+        drawPath(seam,ink(metal,.16f,weight*4f))
+        translate(11f,0f)
+        drawPath(seam,ink(trim,.54f,weight))
+        translate(-11f,0f)
+        drawPath(seam,ink(metal,.94f,weight))
+        drawPath(inlay,ink(trim,1f))
+        drawPath(spark,ink(white,.96f,13f))
     }
 
-    private fun Canvas.stream(flow: Float, brightness: Float, burst: Float) {
-        val stretch = when (kind) {
-            Visor -> 2.95f
-            Nacelle, Carrier -> 1.85f
-            Salvage, Cargo, Tool -> .64f
-            else -> 1f
+    fun rays(canvas: Canvas) = with(canvas) {
+        val count = when (kind) {
+            Visor -> 38
+            Orbit, Carrier -> 30
+            Crystal, Filigree, Seed -> 13
+            Porcelain -> 18
+            else -> 22
         }
-        for (i in 0 until trails) {
-            val z = (flow*rate[i]+offset[i])%1f
-            val side = if (i%2 == 0) 1f else -1f
-            val y = -859f + 2100f*z*z
-            val x = side*(201f + lane[i]*(346f + 864f*z*z))
-            val length = (61f + 221f*z*z)*(stretch+burst)
-            val dx = side*lane[i]*length*.411f
-            val light = brightness * z * min(1f,(1f-z)*7f)
-            val color = if (i%4 == 0 && kind != Porcelain) trim else metal
-            val width = 5f+z*10f
+        val blade = Path()
+        repeat(count) { i ->
+            save()
+            val jitter = (i*31%19)/19f
+            rotate(360f*(i + jitter*.68f)/count)
+            val tip = 755f + (i*127%327)
+            val length = 182f + (i*47%259)
+            val color = if (i%5 == 0) trim else metal
+            val width = 8f + (i*7%12)
+            translate(tip, 0f)
+            // Each sector points down its own radius. The tip is the leading edge.
             when (kind) {
                 Crystal -> {
-                    save()
-                    translate(x,y)
-                    scale(side*z,z)
-                    rotate(-14f-lane[i]*19f)
-                    drawPath(shard,ink(color,light*.87f))
-                    drawLine(0f,0f,-32f,-318f,ink(white,light,10f))
-                    restore()
+                    blade.rewind()
+                    blade.moveTo(0f,0f)
+                    blade.lineTo(-97f,52f)
+                    blade.lineTo(-length*1.19f,-76f)
+                    blade.close()
+                    drawPath(blade,ink(color,.84f))
+                    drawLine(0f,0f,-length*1.19f,-76f,ink(white,1f,11f))
                 }
                 Seed, Filigree -> {
-                    val dot = x+side*78f*sin(6f*z)
-                    drawCircle(dot,y,width*3.4f,ink(color,light*.24f))
-                    drawCircle(dot,y,width*1.48f,ink(color,light))
+                    val bead = if (kind == Filigree) 23f else 34f
+                    drawCircle(0f,0f,bead*2.6f,ink(color,.21f))
+                    drawCircle(0f,0f,bead,ink(color,.93f))
+                    drawCircle(0f,0f,bead*.54f,ink(white,.97f))
+                    blade.rewind()
+                    blade.moveTo(0f,0f)
+                    blade.quadTo(-length*.37f,if (kind == Seed) 105f else 40f,-length,0f)
+                    drawPath(blade,ink(trim,.65f,width))
                 }
                 Salvage, Tool -> {
-                    drawRect(x-51f,y-length,x+51f,y,ink(color,light*.32f))
-                    drawLine(x-51f,y,x+51f,y,ink(color,light,width))
+                    // Amber rails break into paired fuse blocks with a hot end cap.
+                    drawRect(-length,-width,0f,width,ink(color,.43f))
+                    drawRect(-length*.59f,-width*.44f,0f,width*.44f,ink(color,.92f))
+                    drawRect(-62f,-width*1.6f,0f,width*1.6f,ink(color,.87f))
+                    drawRect(-15f,-width*1.6f,0f,width*1.6f,ink(white,.98f))
+                    drawRect(-106f,-width*1.6f,-83f,width*1.6f,ink(trim,.78f))
+                }
+                Porcelain -> {
+                    // Silver jet vanes with a champagne leading edge.
+                    blade.rewind()
+                    blade.moveTo(0f,0f)
+                    blade.quadTo(-length*.44f,61f,-length*1.31f,4f)
+                    blade.quadTo(-length*.38f,15f,-23f,-33f)
+                    blade.close()
+                    drawPath(blade,ink(color,.87f))
+                    drawPath(blade,ink(white,.98f,9f))
+                    drawLine(-66f,6f,0f,0f,ink(trim,.97f,14f))
                 }
                 else -> {
-                    drawLine(x-dx,y-length,x,y,ink(color,light*.16f,width*3.6f))
-                    drawLine(x-dx,y-length,x,y,ink(color,light,width))
-                    if (i%3 == 0) drawLine(x-dx*.22f,y-length*.22f,x,y,ink(white,light,width*.7f))
+                    val tail = -length * when (kind) {
+                        Visor -> 1.73f
+                        Orbit, Nacelle -> 1.4f
+                        else -> 1f
+                    }
+                    blade.rewind()
+                    blade.moveTo(tail,0f)
+                    blade.lineTo(0f,-width)
+                    blade.lineTo(0f,width)
+                    blade.close()
+                    drawPath(blade,ink(color,.19f,width*3.4f))
+                    drawPath(blade,ink(color,.96f))
+                    drawLine(tail*.45f,0f,0f,0f,ink(white,.91f,width*.55f))
+                    if (kind == Visor && i%2 == 0) {
+                        drawLine(tail*.76f,34f,0f,34f,ink(trim,.97f,11f))
+                    }
+                    if (kind == Orbit && i%3 == 0) {
+                        drawLine(0f,-31f,0f,31f,ink(white,.88f,9f))
+                        drawCircle(0f,0f,17f,ink(white,1f))
+                    }
                 }
             }
-        }
-    }
-
-    private fun Canvas.ripple(flow: Float, light: Float, slip: Float, lane: Float) {
-        val y = ((flow*(.19f+pace*.39f))%1f)*2220f-1000f
-        save()
-        translate(0f,y)
-        scan.alpha = (light*37).toInt()
-        drawRect(-1000f,-170f,1000f,0f,scan)
-        drawLine(-1000f,0f,1000f,0f,ink(metal,.32f*light,8f))
-        restore()
-        if (slip == 0f) return
-        val cut = (lane-.5f)*b.centre.y*2f/b.y
-        val strength = abs(slip)
-        val shift = slip*185f
-        drawRect(-1000f,cut,1000f,cut+81f,ink(base,strength*.82f))
-        for (i in 0..2) {
-            val edge = cut+i*32f
-            val join = shift*(i-1)
-            val color = if (i == 1) trim else main
-            drawLine(-1000f,edge,join+shift,edge,ink(color,strength,11f))
-            drawLine(join,edge+shift*.13f,1000f,edge+shift*.13f,ink(white,strength*.65f,7f))
-        }
-    }
-
-    private fun Canvas.wave(radius: Float, intensity: Float) {
-        save()
-        scale(radius,radius)
-        bloom.alpha = (intensity*145).toInt()
-        drawCircle(0f,0f,1000f,bloom)
-        drawCircle(0f,0f,775f,ink(metal,intensity,36f))
-        drawCircle(0f,0f,810f,ink(white,intensity*.88f,14f))
-        restore()
-    }
-
-    private fun Canvas.shade(y: Float, w: Float, h: Float, opacity: Float) {
-        save()
-        translate(0f,y)
-        scale(w,h)
-        shadow.alpha = (255*opacity).toInt()
-        drawCircle(0f,0f,1000f,shadow)
-        restore()
-    }
-
-    fun draw(canvas: Canvas, age: Float, flow: Float, brake: Float, collapse: Float, burst: Float,
-             exiting: Boolean, power: Float, slip: Float, lane: Float) = with(canvas) {
-        save()
-        clipPath(aperture)
-        translate(b.centre.x,b.centre.y)
-        scale(b.x/1000f,b.y/1000f)
-        val release = if (exiting) (age/.68f).coerceAtMost(1f) else 0f
-        if (release < 1f) {
-            val opacity = 1f-release
-            val light = opacity*power*(1f-.84f*collapse)
-            save()
-            val radius = 1f-.19f*brake + .52f*release
-            scale(radius,radius)
-            bloom.alpha = (light*(40f+13f*sin(flow*pace*7f))).toInt()
-            drawCircle(0f,0f,1000f,bloom)
-            planes(flow,light)
-            stream(flow,light,burst)
             restore()
-            ripple(flow,light,slip,lane)
-            if (collapse > 0f || burst > 0f) {
-                // A single contraction into the optical centre, followed by a faster shock front.
-                val r = if (age < .24f) 1.19f-age*4.55f else .098f+(age-.24f)*3.35f
-                wave(r, max(collapse*.87f,burst))
-            }
-            if (exiting) wave(.70f+release*.98f,opacity*.72f)
-            // Soft windows over heading, speed, units and hull. Leave the wings exposed.
-            shade(-410f,.99f,.62f,.96f*opacity)
-            shade(647f,.77f,.29f,.95f*opacity)
         }
-        if (exiting) {
-            bloom.alpha = (54f*(1f-age/3f).coerceAtLeast(0f)).toInt()
-            drawCircle(0f,0f,1000f,bloom)
+    }
+
+    fun edge(canvas: Canvas) = with(canvas) {
+        // Follow even the square corners and the scallops of the actual bezel.
+        val lip = b.arc(.938f).asAndroidPath()
+        lip.offset(-b.centre.x,-b.centre.y)
+        lip.transform(Matrix().apply { setScale(1000f/b.x,1000f/b.y) })
+        for (i in 1..16) {
+            val t = i/16f
+            drawPath(lip,ink(metal,.14f-.12f*t,36f+540f*t*t))
         }
-        restore()
+        drawPath(lip,ink(white,.9f,23f))
+    }
+
+    fun wave(canvas: Canvas) = with(canvas) {
+        val halo = Paint().apply {
+            shader = RadialGradient(0f,0f,1000f,
+                intArrayOf(metal and 0xffffff,metal,metal and 0xffffff),
+                floatArrayOf(0f,.79f,1f),Shader.TileMode.CLAMP)
+        }
+        drawCircle(0f,0f,1000f,halo)
+        drawCircle(0f,0f,794f,ink(white,1f,47f))
+        drawCircle(0f,0f,863f,ink(trim,1f,18f))
     }
 }

@@ -20,30 +20,29 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.*
 
-private enum class Event { Quiet, Board, Spool, Transit, Arrive, Afterglow, Impact, Boost, Failing }
+private enum class Event { Quiet, Board, Impact, Boost, Failing }
 
 private data class Signal(
     val ship: String?, val drive: QuantumPhase?, val alarm: Threat?, val boost: Boolean,
     val landed: Boolean, val failing: Boolean,
 )
 
-private fun DeckState.signal(): Signal {
+private fun DeckState.signal(onFlight: Boolean): Signal {
     val live = ship.takeIf { link == LinkPhase.Live || link == LinkPhase.Demo }
     val alarm = threats.firstOrNull()
-    return Signal(live?.className, live?.quantum?.phase,
+    return Signal(live?.className, if (onFlight) live?.quantum?.phase else null,
         if (alarm?.face != null && live?.shieldFaces?.size == 1) alarm.copy(face = null) else alarm,
         live?.boostEngaged == true, live?.landed == true, (live?.hull ?: 1f) < .5f)
 }
 
-/** Only draw nodes subscribe to the light waveform. The relay has its own
- * small layer so there is no per-frame work on the panels or dial at rest. */
+/** The deck waveform runs for short events. Warp has a separate drawing layer and
+ * never publishes a sample to the panel, header, keyboard or dial lights. */
 @Stable
 internal class Electronics(
-    private val style: DeckStyle, private val frame: State<DeckState>, private val assembly: State<DeckMotion?>,
+    style: DeckStyle, private val onFlight: Boolean, private val frame: State<DeckState>, private val assembly: State<DeckMotion?>,
 ) {
     private val kind = style.hero
     private val tired = kind == Salvage || kind == Tool
-    private val steady = kind == Porcelain || kind == Nacelle
     private var event by mutableStateOf(Event.Quiet)
     private var time by mutableFloatStateOf(0f)
     private var samples by mutableStateOf(FloatArray(96))
@@ -51,11 +50,17 @@ internal class Electronics(
     private var sampledPower = -1f
     private var spare = FloatArray(96)
     private var face: Int? = null
-    private var charge = 0f
-    private var progress = 0f
     val warp = QuantumMotion(kind)
-    var relay by mutableFloatStateOf(0f)
-        private set
+
+    private var onSample: ((DeckState) -> Unit)? = null
+    private var sampledAt = 0L
+
+    /**
+     * Called with each telemetry sample just before the screen receives it, so that the tunnel and the
+     * figures change in the same frame. On a clock of its own the tunnel would fall between two samples
+     * and the whole screen would be drawn twice as often.
+     */
+    fun follow(sample: DeckState) { onSample?.invoke(sample) }
 
     suspend fun run() {
         var last: Signal? = null
@@ -63,7 +68,8 @@ internal class Electronics(
         var hitAt = -10000L
         var boostAt = -10000L
         var arrival = false
-        snapshotFlow { frame.value.signal() }.collectLatest { now ->
+        snapshotFlow { frame.value.signal(onFlight) }.collectLatest { now ->
+            onSample = null
             val previous = last
             last = now
             val start = SystemClock.elapsedRealtime()
@@ -80,67 +86,48 @@ internal class Electronics(
             if (now.alarm?.kind == ThreatKind.Hit && previous?.alarm?.kind != ThreatKind.Hit) hitAt = start
             if (now.boost && previous?.boost != true) boostAt = start
             face = now.alarm?.face
-            relay = 0f
             while (true) {
                 val tick = SystemClock.elapsedRealtime()
+                val traveling = now.drive == QuantumPhase.Traveling
+                val releasing = arrival && tick-driveAt < if (now.drive == QuantumPhase.Cooldown) 3000L else 920L
+                if (now.ship != null && now.alarm == null && (traveling || releasing)) {
+                    event = Event.Quiet
+                    val state = frame.value
+                    warp.advance((tick-driveAt)*.001f, releasing, state.ship?.quantum, state.link == LinkPhase.Demo)
+                    // From here on every telemetry sample moves the tunnel itself, see follow(). This loop only
+                    // steps in when samples stop coming.
+                    onSample = { sample ->
+                        sampledAt = SystemClock.elapsedRealtime()
+                        warp.advance((sampledAt-driveAt)*.001f, releasing, sample.ship?.quantum, sample.link == LinkPhase.Demo)
+                    }
+                    do delay(90L) while (SystemClock.elapsedRealtime()-sampledAt < 85L && !releasing)
+                    continue
+                }
+                onSample = null
+                warp.stop()
                 val mode = when {
                     now.ship == null -> Event.Quiet
                     now.alarm?.kind == ThreatKind.Hit && tick-hitAt < 370 -> Event.Impact
                     now.alarm != null -> Event.Quiet
-                    now.drive == QuantumPhase.Traveling -> Event.Transit
-                    arrival && tick-driveAt < 920 -> Event.Arrive
-                    arrival && now.drive == QuantumPhase.Cooldown && tick-driveAt < 3000 -> Event.Afterglow
-                    now.drive == QuantumPhase.Aligning -> Event.Spool
                     now.boost && !now.landed && tick-boostAt < 700 -> Event.Boost
                     now.failing -> Event.Failing
                     else -> Event.Quiet
                 }
                 event = mode
-                if (mode != Event.Transit && mode != Event.Arrive && mode != Event.Afterglow) warp.stop()
-                if (mode == Event.Quiet) {
-                    if (now.alarm != null || now.ship == null) return@collectLatest
-                    delay(when {
-                        steady -> 14000L
-                        tired -> 2300L
-                        else -> 5600L
-                    } + if (now.landed) 2100L else 0L)
-                    for (i in 1..14) {
-                        val glow = sin(PI*i/14).toFloat()
-                        relay = when {
-                            tired -> glow * if (i in 5..7) .16f else .98f
-                            steady -> glow * .24f
-                            else -> glow * .66f
-                        }
-                        delay(84)
-                    }
-                    relay = 0f
-                } else {
-                    val state = frame.value
-                    val drive = state.ship?.quantum
-                    charge = drive?.spool?.coerceIn(0f,1f) ?: 0f
-                    progress = drive?.progress?.coerceIn(0f,1f) ?: 0f
-                    val since = when (mode) {
-                        Event.Transit, Event.Arrive, Event.Afterglow, Event.Spool -> driveAt
-                        Event.Boost -> boostAt
-                        Event.Impact -> hitAt
-                        else -> start
-                    }
-                    val elapsed = (tick-since) * .001f
-                    if (mode == Event.Transit || mode == Event.Arrive || mode == Event.Afterglow) {
-                        warp.advance(elapsed, mode != Event.Transit, drive, state.link == LinkPhase.Demo)
-                        if (mode == Event.Afterglow) {
-                            delay(84)
-                            continue
-                        }
-                    }
-                    // Reuse the same waveform across all rails, caps and the instrument.
-                    for (i in spare.indices) spare[i] = sample(mode, elapsed, i.toFloat()/spare.size)
-                    val old = samples
-                    samples = spare
-                    spare = old
-                    time = elapsed
-                    delay(if (mode == Event.Failing) 96 else 42)
+                // Idle and alignment have no clock. Wait for a new signal.
+                if (mode == Event.Quiet) return@collectLatest
+                val since = when (mode) {
+                    Event.Boost -> boostAt
+                    Event.Impact -> hitAt
+                    else -> start
                 }
+                val elapsed = (tick-since) * .001f
+                for (i in spare.indices) spare[i] = sample(mode, elapsed, i.toFloat()/spare.size)
+                val old = samples
+                samples = spare
+                spare = old
+                time = elapsed
+                delay(if (mode == Event.Failing) 96 else 42)
             }
         }
     }
@@ -180,44 +167,21 @@ internal class Electronics(
                 }
                 gain * ((1-p)*4).coerceAtMost(1f)
             }
-            Event.Spool -> {
-                (.1f + charge*.57f + crest(t*.48f,.16f)*.29f) * (.86f+.14f*sin(t*8))
-            }
-            Event.Transit -> {
-                val position = warp.flow*.34f + progress*.72f
-                val surge = warp.burst
-                val runner = when (kind) {
-                    Porcelain -> crest(position*.62f,.39f)
-                    Nacelle -> crest(position,.32f) + crest(position+.5f,.17f)*.52f
-                    Seed -> crest(position,.21f) + crest(position+.14f,.09f)*.6f
-                    Filigree -> crest(position,.15f) + crest(position+.33f,.12f) + crest(position+.67f,.12f)
-                    Visor -> crest(position*1.8f,.12f) + crest(position*1.8f+.13f,.05f)*.58f
-                    Crystal -> crest(position,.10f) + crest(position+.5f,.18f)
-                    Armour, Jaws -> crest(position,if (kind == Armour) .23f else .14f).ramp(.23f,.72f)
-                    Carrier, Cargo -> crest(position,.24f) * if ((u*48).toInt()%3 == 0) .46f else 1f
-                    Tool, Salvage -> crest(position,.26f) * if ((u*31).toInt()%5 == 0) .24f else 1f
-                    Binnacle -> crest(position,.18f) + crest(1f-position%1f,.08f)*.72f
-                    Orbit -> crest(position,.19f) + crest(position+.5f,.19f)
-                }
-                (.17f+runner*.79f+surge*(.41f+.23f*sin(t*12+u*15))).coerceAtMost(1f) * warp.power
-            }
-            Event.Arrive -> (1f-t.ease(.54f,.92f)) * (.21f+.79f*crest(t/.78f,.16f)) * warp.power
             Event.Boost -> sin(t*PI.toFloat()/.7f).coerceAtLeast(0f)*.5f
             Event.Impact -> {
                 val side = when (face) { 0 -> 0f; 1 -> .5f; 2 -> .75f; 3 -> .25f; else -> u }
                 crest(side,.16f)*(1-t/.37f).coerceAtLeast(0f)
             }
             Event.Failing -> if ((u*37).toInt()%5 < 2) 0f else .32f+.21f*sin(t*6+u*19)
-            Event.Quiet, Event.Afterglow -> 0f
+            Event.Quiet -> 0f
         }
     }
 
     fun hitSide() = face
     fun offset(): Float = if (event == Event.Impact) (1f-time/.37f).coerceAtLeast(0f) else 0f
-    fun active() = assembly.value != null || event != Event.Quiet && event != Event.Afterglow
+    fun active() = assembly.value != null || event != Event.Quiet
     fun damaged() = assembly.value == null && event == Event.Failing
-    fun lightsPanels() = assembly.value != null ||
-        event != Event.Quiet && event != Event.Afterglow && event != Event.Impact && event != Event.Failing
+    fun lightsPanels() = assembly.value != null || event == Event.Boost
 
     fun keyPower(position: Float): Float {
         val clock = assembly.value ?: return intensity(position)
@@ -229,32 +193,15 @@ internal class Electronics(
 internal val LocalElectronics = staticCompositionLocalOf<Electronics?> { null }
 
 @Composable
-internal fun electronics(style: DeckStyle, frame: State<DeckState>, enabled: Boolean, clock: DeckMotion?): Electronics? {
+internal fun electronics(style: DeckStyle, frame: State<DeckState>, enabled: Boolean, onFlight: Boolean, clock: DeckMotion?): Electronics? {
     if (!enabled) return null
     val assembly = rememberUpdatedState(clock)
-    val lights = remember(style, frame) { Electronics(style, frame, assembly) }
+    val lights = remember(style, frame, onFlight) { Electronics(style, onFlight, frame, assembly) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lights, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { lights.run() }
     }
     return lights
-}
-
-@Composable
-internal fun Relay(modifier: Modifier) {
-    val lights = LocalElectronics.current ?: return
-    val c = LocalDeckStyle.current.colors
-    Spacer(modifier.graphicsLayer().drawWithCache {
-        val glow = Brush.radialGradient(listOf(c.accent.copy(.58f),c.accent.copy(0f)),Offset(size.width/2,size.height/2),size.width/2)
-        onDrawBehind {
-            val power = lights.relay
-            if (power > 0f) {
-                drawRect(glow,alpha = power)
-                drawLine(c.accent,Offset(size.width*.31f,center.y),Offset(size.width*.69f,center.y),
-                    size.height*.27f,StrokeCap.Round,alpha = power)
-            }
-        }
-    })
 }
 
 /** The illuminated legend strip stays below both lines of type and never takes input. */
@@ -307,17 +254,6 @@ internal fun FrameLight(modifier: Modifier, phase: Float = 0f) {
                 }
             }
             if (!lights.lightsPanels()) return@onDrawBehind
-            val slip = lights.warp.slip
-            if (slip != 0f && vertical > 32*d) {
-                // Split the rail into its two phosphors, staying within the frame padding.
-                val y = inset + vertical*lights.warp.lane
-                val dx = abs(slip)*4*d
-                val alpha = abs(slip).coerceAtMost(1f)
-                val x = if (slip > 0f) 4*d else w-4*d
-                drawLine(c.ground,Offset(x,y-8*d),Offset(x,y+8*d),8*d,alpha = alpha)
-                drawLine(c.secondary,Offset(x-dx,y-7*d),Offset(x-dx,y+8*d),2*d,alpha = alpha)
-                drawLine(c.ink,Offset(x+dx,y-6*d),Offset(x+dx,y+10*d),2*d,alpha = alpha)
-            }
             for (side in 0..1) rotate(side*180f) {
                 val base = phase+side*.5f
                 val power = lights.intensity(base%1f)

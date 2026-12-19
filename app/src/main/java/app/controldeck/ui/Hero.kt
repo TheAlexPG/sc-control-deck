@@ -23,12 +23,11 @@ internal fun Hero(ship: Flight, modifier: Modifier, threats: List<Threat>) {
     val s = LocalDeckStyle.current
     val str = LocalStrings.current
     val c = s.colors
-    val count by ship.select { vehicle ->
-        vehicle?.shieldFaces?.size?.takeIf { it > 0 } ?: if (vehicle?.shieldLevel != null) 1 else 0
-    }
-    val ground by ship.select { it?.kind == ShipKind.Ground || it?.kind == ShipKind.Gravlev }
-    val reported by ship.select { it?.reported == true }
-    val traveling by ship.quantum.select { it?.phase == QuantumPhase.Traveling }
+    val count by ship.flags.select { it?.faceCount ?: 0 }
+    val ground by ship.flags.select { it?.kind == ShipKind.Ground || it?.kind == ShipKind.Gravlev }
+    val reported by ship.flags.select { it?.reported == true }
+    val phase by ship.flags.select { it?.phase }
+    val traveling = phase == QuantumPhase.Traveling
     val effects = LocalElectronics.current?.takeIf { threats.isEmpty() }
     val levels = remember(ship, count) { ship.faces.take(count).map { it.level } }
     val hull = ship.hull
@@ -40,11 +39,6 @@ internal fun Hero(ship: Flight, modifier: Modifier, threats: List<Threat>) {
             top = if (count > 0) 36.dp else 0.dp,
             bottom = if (count > 1) 36.dp else 0.dp,
         ), contentAlignment = Alignment.Center) {
-            Box(Modifier.fillMaxSize().lockBezel(clock)) {
-                Instrument(s, Modifier.fillMaxSize().quantumSlip(effects), levels) { clock?.shields ?: 1f }
-                DialLight(Modifier.matchParentSize())
-                QuantumDial(ship, effects, Modifier.matchParentSize())
-            }
             val span = minOf(maxWidth, maxHeight)
             val width = when (s.hero) {
                 HeroKind.Orbit, HeroKind.Binnacle, HeroKind.Tool, HeroKind.Porcelain -> span * .54f
@@ -63,24 +57,47 @@ internal fun Hero(ship: Flight, modifier: Modifier, threats: List<Threat>) {
             val readouts = if (clock == null) Modifier else Modifier.graphicsLayer {
                 alpha = clock.power.ease(.395f,.51f)
             }
-            Column(Modifier.width(span).height(height).then(readouts), horizontalAlignment = Alignment.CenterHorizontally) {
+            val slots = Modifier.width(span).height(height).then(readouts)
+            val warp = effects?.warp?.takeIf { it.active }
+            Box(Modifier.fillMaxSize().quantumSlip(warp), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxSize().lockBezel(clock)) {
+                    Instrument(s, Modifier.fillMaxSize(), levels) { clock?.shields ?: 1f }
+                    DialLight(Modifier.matchParentSize())
+                    QuantumDial(ship, effects, Modifier.matchParentSize())
+                }
+                // Match the type slots below so the ship tears with the glass, even
+                // when the hull reading is absent. No text enters this display list.
+                Column(slots, horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (reported) {
+                        Spacer(Modifier.weight(1f))
+                        Spacer(Modifier.weight(2.92f))
+                        Spacer(Modifier.height(19.dp))
+                    }
+                    Box(Modifier.weight(4.28f).fillMaxWidth(), Alignment.Center) {
+                        val icon = Modifier.fillMaxHeight().aspectRatio(1f)
+                        if (effects != null && phase == QuantumPhase.Aligning) AirframeCharge(icon, ground, ship)
+                        Spacer(icon.scanFrame(clock,s).graphicsLayer().drawWithCache {
+                            val vehicle = Airframe(s.hero, ground, size.minDimension)
+                            onDrawBehind { vehicle.draw(this, c, hull.value) }
+                        })
+                    }
+                    if (hasHull) Spacer(Modifier.weight(1.15f))
+                }
+            }
+            val speedWidth = if (traveling) maxOf(width, span * .62f) else width
+            if (warp != null && reported) FigurePools(Modifier.matchParentSize(), height, speedWidth, hasHull)
+            Column(slots, horizontalAlignment = Alignment.CenterHorizontally) {
                 // Some seats identify the vehicle before any instrument sample is available.
                 if (reported) {
                     LiveText(ship.heading, Modifier.weight(1f).width(width * .68f), c.accent, 23.sp, s.body)
                     val unit = if (traveling) str.kilometersPerSecond else str.metersPerSecond
-                    LiveText(ship.speed, Modifier.weight(2.92f).width(if (traveling) maxOf(width, span * .62f) else width),
+                    LiveText(ship.speed, Modifier.weight(2.92f).width(speedWidth),
                         c.ink, 118.sp, s.display, speed = true)
                     Box(Modifier.height(19.dp).width(width), Alignment.Center) {
                         FitText("${str.speed}  ·  $unit", max = 16.sp, color = c.inkDim)
                     }
                 }
                 Box(Modifier.weight(4.28f).fillMaxWidth(), Alignment.Center) {
-                    val icon = Modifier.fillMaxHeight().aspectRatio(1f)
-                    if (effects != null) AirframeEcho(icon, effects, ground, ship)
-                    Spacer(icon.scanFrame(clock,s).graphicsLayer().drawWithCache {
-                        val vehicle = Airframe(s.hero, ground, size.minDimension)
-                        onDrawBehind { vehicle.draw(this, c, hull.value) }
-                    })
                     // Only the silhouette can sit behind an alarm. The weighted row owns the
                     // clearance to the speed units, hull and all four external face labels.
                     ThreatOverlay(threats, Modifier.widthIn(max = span * .76f))

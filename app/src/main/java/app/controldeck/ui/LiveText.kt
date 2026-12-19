@@ -67,7 +67,14 @@ internal fun LiveText(
                 if (line != previous) {
                     if (!speed || line.length != previous.length) {
                         paint.textSize = large
-                        val width = if (speed) digit * maxOf(3, line.length) else paint.measureText(line)
+                        val width = if (speed) {
+                            var digits = 0
+                            var punctuation = 0f
+                            for (i in line.indices) {
+                                if (line[i].isDigit()) digits++ else punctuation += paint.measureText(line, i, i+1)
+                            }
+                            digit * maxOf(3, digits) + punctuation
+                        } else paint.measureText(line)
                         val fit = large * minOf(1f, size.width * .97f / width)
                         paint.textSize = if (speed) fit else fit.coerceAtLeast(minimum)
                         baseline = (size.height - paint.ascent() - paint.descent()) / 2
