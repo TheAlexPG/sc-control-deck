@@ -1,0 +1,11 @@
+[package]
+name = "mock-game"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# RSI's own fake telemetry server, so the deck can be tested without the game.
+[dependencies]
+sc-telemetry-mock = { git = "https://github.com/cig-oss/starcitizen-sdk", tag = "sc-5.0.4" }
+sc-telemetry-proto = { git = "https://github.com/cig-oss/starcitizen-sdk", tag = "sc-5.0.4" }
+tokio = { version = "1", features = ["full"] }
