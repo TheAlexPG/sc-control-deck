@@ -1,6 +1,6 @@
 [package]
 name = "control-deck-link"
-version = "0.1.1"
+version = "0.2.0"
 description = "Links a USB tablet running Control Deck to Star Citizen's telemetry"
 edition = "2021"
 license = "MIT"

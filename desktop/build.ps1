@@ -27,6 +27,13 @@ if (Get-Command node -ErrorAction SilentlyContinue) {
 cargo test
 if ($LASTEXITCODE -ne 0) { exit 1 }
 if ($TestOnly) { exit 0 }
+# Panic messages carry source paths. Keep the builder's home folder and checkout out of the program.
+$cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { "$env:USERPROFILE\.cargo" }
+$env:CARGO_ENCODED_RUSTFLAGS = @(
+    "--remap-path-prefix=$env:USERPROFILE=home"
+    "--remap-path-prefix=$cargoHome=cargo"
+    "--remap-path-prefix=$(Split-Path $PSScriptRoot)=control-deck"
+) -join [char]0x1f
 cargo build --release
 if ($LASTEXITCODE -ne 0) { exit 1 }
 $exe = Get-Item "target\release\control-deck-link.exe"
