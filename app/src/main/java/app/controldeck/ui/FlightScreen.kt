@@ -41,14 +41,16 @@ internal fun FlightScreen(frame: State<DeckState>, model: DeckViewModel, ship: F
     val journey by ship.select {
         it?.quantum?.phase == QuantumPhase.Aligning || it?.quantum?.phase == QuantumPhase.Traveling
     }
+    // Keep the same cached bezel under the release wave, even when the route card closes.
+    val wide = journey || LocalElectronics.current?.warp?.active == true
     val rackWidth = when {
-        journey -> 206.dp
+        wide -> 206.dp
         family == Bridge.Atrium -> 208.dp
         family == Bridge.Combat || family == Bridge.Driver -> 222.dp
         else -> 246.dp
     }
     val serviceWidth = when {
-        journey -> 420.dp
+        wide -> 420.dp
         family == Bridge.Workshop || family == Bridge.Freight -> 294.dp
         family == Bridge.Atrium -> 250.dp
         else -> 276.dp

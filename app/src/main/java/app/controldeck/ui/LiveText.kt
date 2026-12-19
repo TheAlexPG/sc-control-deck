@@ -28,7 +28,7 @@ internal fun <T, R> State<T>.select(read: (T) -> R): State<R> =
 
 /**
  * A fixed slot for a single live line. Neither the text nor its width participates in layout.
- * Keep tabular figures at a constant size within a digit count, including the five-digit case.
+ * Keep tabular figures at a constant size within a digit count, including seven-digit jumps.
  */
 @Composable
 internal fun LiveText(
@@ -68,7 +68,8 @@ internal fun LiveText(
                     if (!speed || line.length != previous.length) {
                         paint.textSize = large
                         val width = if (speed) digit * maxOf(3, line.length) else paint.measureText(line)
-                        paint.textSize = (large * minOf(1f, size.width * .97f / width)).coerceAtLeast(minimum)
+                        val fit = large * minOf(1f, size.width * .97f / width)
+                        paint.textSize = if (speed) fit else fit.coerceAtLeast(minimum)
                         baseline = (size.height - paint.ascent() - paint.descent()) / 2
                     }
                     previous = line

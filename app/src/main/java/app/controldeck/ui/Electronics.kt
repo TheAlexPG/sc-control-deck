@@ -20,7 +20,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.*
 
-private enum class Event { Quiet, Board, Spool, Transit, Arrive, Impact, Boost, Failing }
+private enum class Event { Quiet, Board, Spool, Transit, Arrive, Afterglow, Impact, Boost, Failing }
 
 private data class Signal(
     val ship: String?, val drive: QuantumPhase?, val alarm: Threat?, val boost: Boolean,
@@ -53,6 +53,7 @@ internal class Electronics(
     private var face: Int? = null
     private var charge = 0f
     private var progress = 0f
+    val warp = QuantumMotion(kind)
     var relay by mutableFloatStateOf(0f)
         private set
 
@@ -69,9 +70,13 @@ internal class Electronics(
             val changed = now.ship != previous?.ship
             if (changed || previous?.drive != now.drive) {
                 driveAt = start
-                arrival = !changed && previous?.drive == QuantumPhase.Traveling &&
+                arrival = !changed && previous?.alarm == null && previous?.drive == QuantumPhase.Traveling &&
                     (now.drive == QuantumPhase.Cooldown || now.drive == QuantumPhase.Idle || now.drive == QuantumPhase.Off)
+                if (now.drive == QuantumPhase.Traveling) {
+                    warp.begin(!changed && previous?.drive == QuantumPhase.Aligning && previous.alarm == null)
+                }
             }
+            if (now.alarm != null) arrival = false
             if (now.alarm?.kind == ThreatKind.Hit && previous?.alarm?.kind != ThreatKind.Hit) hitAt = start
             if (now.boost && previous?.boost != true) boostAt = start
             face = now.alarm?.face
@@ -83,13 +88,15 @@ internal class Electronics(
                     now.alarm?.kind == ThreatKind.Hit && tick-hitAt < 370 -> Event.Impact
                     now.alarm != null -> Event.Quiet
                     now.drive == QuantumPhase.Traveling -> Event.Transit
-                    arrival && tick-driveAt < 800 -> Event.Arrive
+                    arrival && tick-driveAt < 920 -> Event.Arrive
+                    arrival && now.drive == QuantumPhase.Cooldown && tick-driveAt < 3000 -> Event.Afterglow
                     now.drive == QuantumPhase.Aligning -> Event.Spool
                     now.boost && !now.landed && tick-boostAt < 700 -> Event.Boost
                     now.failing -> Event.Failing
                     else -> Event.Quiet
                 }
                 event = mode
+                if (mode != Event.Transit && mode != Event.Arrive && mode != Event.Afterglow) warp.stop()
                 if (mode == Event.Quiet) {
                     if (now.alarm != null || now.ship == null) return@collectLatest
                     delay(when {
@@ -108,16 +115,24 @@ internal class Electronics(
                     }
                     relay = 0f
                 } else {
-                    val drive = frame.value.ship?.quantum
+                    val state = frame.value
+                    val drive = state.ship?.quantum
                     charge = drive?.spool?.coerceIn(0f,1f) ?: 0f
                     progress = drive?.progress?.coerceIn(0f,1f) ?: 0f
                     val since = when (mode) {
-                        Event.Transit, Event.Arrive, Event.Spool -> driveAt
+                        Event.Transit, Event.Arrive, Event.Afterglow, Event.Spool -> driveAt
                         Event.Boost -> boostAt
                         Event.Impact -> hitAt
                         else -> start
                     }
                     val elapsed = (tick-since) * .001f
+                    if (mode == Event.Transit || mode == Event.Arrive || mode == Event.Afterglow) {
+                        warp.advance(elapsed, mode != Event.Transit, drive, state.link == LinkPhase.Demo)
+                        if (mode == Event.Afterglow) {
+                            delay(84)
+                            continue
+                        }
+                    }
                     // Reuse the same waveform across all rails, caps and the instrument.
                     for (i in spare.indices) spare[i] = sample(mode, elapsed, i.toFloat()/spare.size)
                     val old = samples
@@ -169,28 +184,40 @@ internal class Electronics(
                 (.1f + charge*.57f + crest(t*.48f,.16f)*.29f) * (.86f+.14f*sin(t*8))
             }
             Event.Transit -> {
-                val position = t*.34f + progress*.72f
-                val surge = (1-t/1.2f).coerceAtLeast(0f)
-                val runner = crest(position,.19f) + crest(position+.5f,.19f)
-                (.17f+runner*.79f+surge*(.41f+.23f*sin(t*12+u*15))).coerceAtMost(1f)
+                val position = warp.flow*.34f + progress*.72f
+                val surge = warp.burst
+                val runner = when (kind) {
+                    Porcelain -> crest(position*.62f,.39f)
+                    Nacelle -> crest(position,.32f) + crest(position+.5f,.17f)*.52f
+                    Seed -> crest(position,.21f) + crest(position+.14f,.09f)*.6f
+                    Filigree -> crest(position,.15f) + crest(position+.33f,.12f) + crest(position+.67f,.12f)
+                    Visor -> crest(position*1.8f,.12f) + crest(position*1.8f+.13f,.05f)*.58f
+                    Crystal -> crest(position,.10f) + crest(position+.5f,.18f)
+                    Armour, Jaws -> crest(position,if (kind == Armour) .23f else .14f).ramp(.23f,.72f)
+                    Carrier, Cargo -> crest(position,.24f) * if ((u*48).toInt()%3 == 0) .46f else 1f
+                    Tool, Salvage -> crest(position,.26f) * if ((u*31).toInt()%5 == 0) .24f else 1f
+                    Binnacle -> crest(position,.18f) + crest(1f-position%1f,.08f)*.72f
+                    Orbit -> crest(position,.19f) + crest(position+.5f,.19f)
+                }
+                (.17f+runner*.79f+surge*(.41f+.23f*sin(t*12+u*15))).coerceAtMost(1f) * warp.power
             }
-            Event.Arrive -> (1f-t/.8f).coerceAtLeast(0f) * (.3f+.67f*crest(t,.26f))
+            Event.Arrive -> (1f-t.ease(.54f,.92f)) * (.21f+.79f*crest(t/.78f,.16f)) * warp.power
             Event.Boost -> sin(t*PI.toFloat()/.7f).coerceAtLeast(0f)*.5f
             Event.Impact -> {
                 val side = when (face) { 0 -> 0f; 1 -> .5f; 2 -> .75f; 3 -> .25f; else -> u }
                 crest(side,.16f)*(1-t/.37f).coerceAtLeast(0f)
             }
             Event.Failing -> if ((u*37).toInt()%5 < 2) 0f else .32f+.21f*sin(t*6+u*19)
-            Event.Quiet -> 0f
+            Event.Quiet, Event.Afterglow -> 0f
         }
     }
 
     fun hitSide() = face
     fun offset(): Float = if (event == Event.Impact) (1f-time/.37f).coerceAtLeast(0f) else 0f
-    fun active() = assembly.value != null || event != Event.Quiet
+    fun active() = assembly.value != null || event != Event.Quiet && event != Event.Afterglow
     fun damaged() = assembly.value == null && event == Event.Failing
     fun lightsPanels() = assembly.value != null ||
-        event != Event.Quiet && event != Event.Impact && event != Event.Failing
+        event != Event.Quiet && event != Event.Afterglow && event != Event.Impact && event != Event.Failing
 
     fun keyPower(position: Float): Float {
         val clock = assembly.value ?: return intensity(position)
@@ -280,6 +307,17 @@ internal fun FrameLight(modifier: Modifier, phase: Float = 0f) {
                 }
             }
             if (!lights.lightsPanels()) return@onDrawBehind
+            val slip = lights.warp.slip
+            if (slip != 0f && vertical > 32*d) {
+                // Split the rail into its two phosphors, staying within the frame padding.
+                val y = inset + vertical*lights.warp.lane
+                val dx = abs(slip)*4*d
+                val alpha = abs(slip).coerceAtMost(1f)
+                val x = if (slip > 0f) 4*d else w-4*d
+                drawLine(c.ground,Offset(x,y-8*d),Offset(x,y+8*d),8*d,alpha = alpha)
+                drawLine(c.secondary,Offset(x-dx,y-7*d),Offset(x-dx,y+8*d),2*d,alpha = alpha)
+                drawLine(c.ink,Offset(x+dx,y-6*d),Offset(x+dx,y+10*d),2*d,alpha = alpha)
+            }
             for (side in 0..1) rotate(side*180f) {
                 val base = phase+side*.5f
                 val power = lights.intensity(base%1f)

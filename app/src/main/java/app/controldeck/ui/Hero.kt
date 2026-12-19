@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.controldeck.model.QuantumPhase
 import app.controldeck.model.ShipKind
 import app.controldeck.model.Threat
 import app.controldeck.style.*
@@ -27,6 +28,8 @@ internal fun Hero(ship: Flight, modifier: Modifier, threats: List<Threat>) {
     }
     val ground by ship.select { it?.kind == ShipKind.Ground || it?.kind == ShipKind.Gravlev }
     val reported by ship.select { it?.reported == true }
+    val traveling by ship.quantum.select { it?.phase == QuantumPhase.Traveling }
+    val effects = LocalElectronics.current?.takeIf { threats.isEmpty() }
     val levels = remember(ship, count) { ship.faces.take(count).map { it.level } }
     val hull = ship.hull
     val hasHull by hull.select { it != null }
@@ -38,8 +41,9 @@ internal fun Hero(ship: Flight, modifier: Modifier, threats: List<Threat>) {
             bottom = if (count > 1) 36.dp else 0.dp,
         ), contentAlignment = Alignment.Center) {
             Box(Modifier.fillMaxSize().lockBezel(clock)) {
-                Instrument(s, Modifier.fillMaxSize(), levels) { clock?.shields ?: 1f }
+                Instrument(s, Modifier.fillMaxSize().quantumSlip(effects), levels) { clock?.shields ?: 1f }
                 DialLight(Modifier.matchParentSize())
+                QuantumDial(ship, effects, Modifier.matchParentSize())
             }
             val span = minOf(maxWidth, maxHeight)
             val width = when (s.hero) {
@@ -63,13 +67,17 @@ internal fun Hero(ship: Flight, modifier: Modifier, threats: List<Threat>) {
                 // Some seats identify the vehicle before any instrument sample is available.
                 if (reported) {
                     LiveText(ship.heading, Modifier.weight(1f).width(width * .68f), c.accent, 23.sp, s.body)
-                    LiveText(ship.speed, Modifier.weight(2.92f).width(width), c.ink, 118.sp, s.display, speed = true)
+                    val unit = if (traveling) str.kilometersPerSecond else str.metersPerSecond
+                    LiveText(ship.speed, Modifier.weight(2.92f).width(if (traveling) maxOf(width, span * .62f) else width),
+                        c.ink, 118.sp, s.display, speed = true)
                     Box(Modifier.height(19.dp).width(width), Alignment.Center) {
-                        FitText("${str.speed}  ·  ${str.metersPerSecond}", max = 16.sp, color = c.inkDim)
+                        FitText("${str.speed}  ·  $unit", max = 16.sp, color = c.inkDim)
                     }
                 }
                 Box(Modifier.weight(4.28f).fillMaxWidth(), Alignment.Center) {
-                    Spacer(Modifier.fillMaxHeight().aspectRatio(1f).scanFrame(clock,s).graphicsLayer().drawWithCache {
+                    val icon = Modifier.fillMaxHeight().aspectRatio(1f)
+                    if (effects != null) AirframeEcho(icon, effects, ground, ship)
+                    Spacer(icon.scanFrame(clock,s).graphicsLayer().drawWithCache {
                         val vehicle = Airframe(s.hero, ground, size.minDimension)
                         onDrawBehind { vehicle.draw(this, c, hull.value) }
                     })

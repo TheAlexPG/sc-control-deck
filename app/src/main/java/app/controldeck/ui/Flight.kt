@@ -5,6 +5,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import app.controldeck.model.Quantum
+import app.controldeck.model.QuantumPhase
 import app.controldeck.model.Ship
 import app.controldeck.text.Strings
 import kotlin.math.roundToInt
@@ -18,6 +19,7 @@ internal class Flight(private val str: Strings, initial: Ship?) : State<Ship?> {
     private val current = mutableStateOf<Ship?>(null)
     override val value get() = current.value
     val speed = mutableStateOf("")
+    private var lastSpeed: Int? = null
     val heading = mutableStateOf("")
     val hull = mutableStateOf<Float?>(null)
     val faces = List(4) { Face() }
@@ -51,8 +53,14 @@ internal class Flight(private val str: Strings, initial: Ship?) : State<Ship?> {
         if (ship === old) return
         current.value = ship
         if (ship == null) return
-        val velocity = ship.speed.roundToInt()
-        if (old?.speed?.roundToInt() != velocity) speed.value = velocity.toString()
+        // The flight computer freezes the conventional speed at quantum entry.
+        val velocity = if (ship.quantum?.phase == QuantumPhase.Traveling) {
+            ship.quantum.metersPerSecond?.takeIf { it.isFinite() }?.let { (it / 1000).roundToInt() }
+        } else ship.speed.roundToInt()
+        if (velocity != lastSpeed) {
+            lastSpeed = velocity
+            speed.value = velocity?.toString().orEmpty()
+        }
         val bearing = ship.heading.roundToInt()
         if (old?.heading?.roundToInt() != bearing) {
             heading.value = "${str.heading}  ${Math.floorMod(bearing, 360)}°"

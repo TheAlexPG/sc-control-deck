@@ -182,6 +182,7 @@ interface Strings {
 
     // Units
     val metersPerSecond: String
+    val kilometersPerSecond: String
     val beatsPerMinute: String
     val atmospheres: String
     fun distance(meters: Double): String

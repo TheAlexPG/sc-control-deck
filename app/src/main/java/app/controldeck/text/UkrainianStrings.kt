@@ -269,6 +269,7 @@ object UkrainianStrings : Strings {
     override val aboutUnofficial = "Неофіційний фанатський проєкт. Roberts Space Industries та Cloud Imperium Games його не підтримують і не схвалюють."
 
     override val metersPerSecond = "м/с"
+    override val kilometersPerSecond = "км/с"
     override val beatsPerMinute = "уд/хв"
     override val atmospheres = "атм"
 

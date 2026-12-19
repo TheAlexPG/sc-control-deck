@@ -269,6 +269,7 @@ object EnglishStrings : Strings {
     override val aboutUnofficial = "Unofficial fan project. Not endorsed or supported by Roberts Space Industries or Cloud Imperium Games."
 
     override val metersPerSecond = "m/s"
+    override val kilometersPerSecond = "km/s"
     override val beatsPerMinute = "bpm"
     override val atmospheres = "atm"
 
