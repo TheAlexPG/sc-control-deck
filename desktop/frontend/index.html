@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Control Deck Link</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body data-state="waiting">
+    <svg class="parts" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="steel" x2="0" y2="1">
+          <stop stop-color="#849bad" />
+          <stop offset=".4" stop-color="#354e61" />
+          <stop offset=".65" stop-color="#22384b" />
+          <stop offset="1" stop-color="#637d91" />
+        </linearGradient>
+        <radialGradient id="glass">
+          <stop stop-color="currentColor" stop-opacity=".2" />
+          <stop offset="1" stop-color="currentColor" stop-opacity=".025" />
+        </radialGradient>
+        <g id="socket">
+          <circle cx="40" cy="40" r="36" fill="#081320" stroke="url(#steel)" stroke-width="2" />
+          <circle cx="40" cy="40" r="31" fill="url(#glass)" stroke="currentColor" stroke-opacity=".45" />
+          <path d="M10 32a31 31 0 0 1 60 0M10 48a31 31 0 0 0 60 0" fill="none" stroke="currentColor" stroke-width="2" />
+          <path d="M40 2v5m0 66v5M2 40h5m66 0h5" stroke="currentColor" stroke-width="3" />
+        </g>
+        <path id="tick" d="m5 12 4.5 4.5L19 7" />
+        <path id="arrow" d="M4 12h15m-6-6 6 6-6 6" />
+      </defs>
+    </svg>
+
+    <header>
+      <h1 data-text="title"></h1>
+      <div class="languages" role="group">
+        <button data-language="en" lang="en">English</button>
+        <button data-language="uk" lang="uk">Українська</button>
+      </div>
+    </header>
+
+    <div class="instrument">
+      <div class="line" aria-hidden="true">
+        <div id="station-adb" class="station">
+          <svg viewBox="0 0 80 80">
+            <use href="#socket" />
+            <g class="glyph">
+              <rect x="19" y="27" width="28" height="20" rx="2" />
+              <path d="M33 47v6m-8 0h16M24 42h18" />
+              <rect x="51" y="25" width="10" height="28" rx="1.5" />
+              <path d="M55 30h2m-2 4h2m-1 13v1" />
+            </g>
+          </svg>
+          <span data-text="pc"></span>
+        </div>
+        <div id="station-tablet" class="station">
+          <div class="wire"></div>
+          <svg viewBox="0 0 80 80">
+            <use href="#socket" />
+            <g class="glyph">
+              <path d="M34 35h-6a8 8 0 0 0 0 16h12" />
+              <path d="M34 29l4-3h12v18H38l-4-3zm16 0h11v12H50m5-8v4m-14-6v8" />
+            </g>
+          </svg>
+          <span>USB</span>
+        </div>
+        <div id="station-app" class="station">
+          <div class="wire"></div>
+          <svg viewBox="0 0 80 80">
+            <use href="#socket" />
+            <g class="glyph">
+              <rect x="21" y="26" width="38" height="28" rx="3" />
+              <path d="M54 30v20m-26-2h20M28 42v-7m5 7v-9m5 9v-5m5 5V32m5 10v-7" />
+            </g>
+          </svg>
+          <span data-text="screen"></span>
+        </div>
+        <div id="station-game" class="station">
+          <div class="wire"></div>
+          <svg viewBox="0 0 80 80">
+            <use href="#socket" />
+            <g class="glyph">
+              <path d="M33 29h14c7 0 9 4 11 12l2 9c.5 5-4 6-7 3l-7-7H34l-7 7c-3 3-7.5 2-7-3l2-9c2-8 4-12 11-12Z" />
+              <path d="M27 38h8m-4-4v8m16-2h.5m4-4h.5" />
+            </g>
+          </svg>
+          <span data-text="game"></span>
+        </div>
+      </div>
+      <p class="readout">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" /><use href="#tick" /></svg>
+        <strong id="progress"></strong>
+        <span id="summary" role="status"></span>
+      </p>
+    </div>
+
+    <main>
+      <section id="step-adb" class="step">
+        <h2 data-text="adbTitle"></h2>
+        <p class="text"></p>
+        <div class="keys">
+          <button id="download" hidden>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" /></svg>
+            <span data-text="adbGet"></span>
+          </button>
+        </div>
+        <p class="note" data-step="adb" role="status"></p>
+      </section>
+      <section id="step-tablet" class="step">
+        <h2 data-text="tabletTitle"></h2>
+        <p class="text"></p>
+        <div id="devices" class="keys"></div>
+        <p class="note" data-step="tablet" role="status"></p>
+      </section>
+      <section id="step-app" class="step">
+        <h2 data-text="appTitle"></h2>
+        <p class="text"></p>
+        <div class="keys">
+          <button id="install" hidden></button>
+          <button id="open" data-text="open" hidden></button>
+        </div>
+        <p class="note" data-step="app" role="status"></p>
+      </section>
+      <section id="step-game" class="step">
+        <h2 data-text="gameTitle"></h2>
+        <p class="text"></p>
+      </section>
+
+      <form id="pair" class="pair" hidden>
+        <h2 id="pass-title">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="7" cy="12" r="5" /><path d="M12 12h10m-2 0v4m-4-4v3" />
+          </svg>
+          <span data-text="passTitle"></span>
+        </h2>
+        <p id="pass-help" data-text="passHelp"></p>
+        <div class="keys">
+          <input id="passphrase" type="password" maxlength="128" autocomplete="off" spellcheck="false" aria-labelledby="pass-title" aria-describedby="pass-help" />
+          <button id="send">
+            <span data-text="passSend"></span>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#arrow" /></svg>
+          </button>
+        </div>
+        <p class="note" data-step="pass" role="status"></p>
+      </form>
+    </main>
+
+    <footer>
+      <div class="settings">
+        <label><input id="autostart" type="checkbox" /> <span data-text="autostart"></span></label>
+        <span id="version"></span>
+      </div>
+      <p class="tray">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12v7h18v-7m-14-2 5-5 5 5" /></svg>
+        <span data-text="trayNote"></span>
+      </p>
+      <p data-text="unofficial"></p>
+    </footer>
+  </body>
+</html>
