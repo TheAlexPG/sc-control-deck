@@ -1,0 +1,137 @@
+package app.controldeck.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.controldeck.model.ShipKind
+import app.controldeck.model.Threat
+import app.controldeck.style.*
+import app.controldeck.text.LocalStrings
+
+@Composable
+internal fun Hero(ship: Flight, modifier: Modifier, threats: List<Threat>) {
+    val clock = LocalAssembly.current
+    val s = LocalDeckStyle.current
+    val str = LocalStrings.current
+    val c = s.colors
+    val count by ship.select { vehicle ->
+        vehicle?.shieldFaces?.size?.takeIf { it > 0 } ?: if (vehicle?.shieldLevel != null) 1 else 0
+    }
+    val ground by ship.select { it?.kind == ShipKind.Ground || it?.kind == ShipKind.Gravlev }
+    val reported by ship.select { it?.reported == true }
+    val levels = remember(ship, count) { ship.faces.take(count).map { it.level } }
+    val hull = ship.hull
+    val hasHull by hull.select { it != null }
+    Box(modifier, contentAlignment = Alignment.Center) {
+        BoxWithConstraints(Modifier.fillMaxSize().padding(
+            start = if (count == 4) 78.dp else 0.dp,
+            end = if (count == 4) 78.dp else 0.dp,
+            top = if (count > 0) 36.dp else 0.dp,
+            bottom = if (count > 1) 36.dp else 0.dp,
+        ), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxSize().lockBezel(clock)) {
+                Instrument(s, Modifier.fillMaxSize(), levels) { clock?.shields ?: 1f }
+                DialLight(Modifier.matchParentSize())
+            }
+            val span = minOf(maxWidth, maxHeight)
+            val width = when (s.hero) {
+                HeroKind.Orbit, HeroKind.Binnacle, HeroKind.Tool, HeroKind.Porcelain -> span * .54f
+                HeroKind.Seed, HeroKind.Crystal, HeroKind.Filigree -> minOf(maxWidth * .45f, span * .65f)
+                HeroKind.Visor -> minOf(maxWidth * .46f, maxHeight * .65f)
+                else -> minOf(maxWidth * .60f, maxHeight * .74f)
+            }
+            val height = span * when (s.hero) {
+                HeroKind.Visor -> if (maxWidth <= maxHeight) .54f else .57f
+                HeroKind.Crystal, HeroKind.Seed, HeroKind.Filigree -> .60f
+                HeroKind.Binnacle, HeroKind.Porcelain -> .56f
+                HeroKind.Tool -> .59f
+                HeroKind.Salvage -> .61f
+                else -> .67f
+            }
+            val readouts = if (clock == null) Modifier else Modifier.graphicsLayer {
+                alpha = clock.power.ease(.395f,.51f)
+            }
+            Column(Modifier.width(span).height(height).then(readouts), horizontalAlignment = Alignment.CenterHorizontally) {
+                // Some seats identify the vehicle before any instrument sample is available.
+                if (reported) {
+                    LiveText(ship.heading, Modifier.weight(1f).width(width * .68f), c.accent, 23.sp, s.body)
+                    LiveText(ship.speed, Modifier.weight(2.92f).width(width), c.ink, 118.sp, s.display, speed = true)
+                    Box(Modifier.height(19.dp).width(width), Alignment.Center) {
+                        FitText("${str.speed}  ·  ${str.metersPerSecond}", max = 16.sp, color = c.inkDim)
+                    }
+                }
+                Box(Modifier.weight(4.28f).fillMaxWidth(), Alignment.Center) {
+                    Spacer(Modifier.fillMaxHeight().aspectRatio(1f).scanFrame(clock,s).graphicsLayer().drawWithCache {
+                        val vehicle = Airframe(s.hero, ground, size.minDimension)
+                        onDrawBehind { vehicle.draw(this, c, hull.value) }
+                    })
+                    // Only the silhouette can sit behind an alarm. The weighted row owns the
+                    // clearance to the speed units, hull and all four external face labels.
+                    ThreatOverlay(threats, Modifier.widthIn(max = span * .76f))
+                }
+                if (hasHull) {
+                    val ink by hull.select { v -> if (v != null && v < .5f) c.shieldInk(v) else c.ink }
+                    val label = hull.select { v ->
+                        v?.let { (if (it < .5f) "! " else "") + "${str.hull}  ${str.percent(it)}" }.orEmpty()
+                    }
+                    LiveText(label, Modifier.weight(1.15f).width(width * .68f), ink, 23.sp, DeckFonts.Play)
+                }
+            }
+        }
+        repeat(count) { i ->
+            val anchor = when (i) {
+                0 -> Alignment.TopCenter
+                1 -> Alignment.BottomCenter
+                2 -> Alignment.CenterStart
+                else -> Alignment.CenterEnd
+            }
+            val label = if (count == 1) str.shield else str.shieldFace(i)
+            val face = Modifier.align(anchor)
+            FaceLabel(label, ship.faces[i], i < 2, if (clock == null) face else face.graphicsLayer {
+                alpha = clock.power.ease(.41f,.49f)
+            })
+        }
+    }
+}
+
+@Composable
+private fun FaceLabel(label: String, face: Flight.Face, horizontal: Boolean, modifier: Modifier) {
+    val s = LocalDeckStyle.current
+    val c = s.colors
+    val str = LocalStrings.current
+    val value = face.level
+    val falling = face.falling
+    val color by value.select { it?.let(c::shieldInk) ?: c.inkDim }
+    val percent = value.select { v ->
+        v?.let {
+            val mark = when {
+                it <= .02f -> "× "
+                falling.value -> "↓ "
+                it < .5f -> "! "
+                else -> ""
+            }
+            mark + str.percent(it)
+        } ?: str.off
+    }
+    val backing = modifier.background(lerp(c.panel, color, if (color == c.accent) .115f else .21f), s.silhouette(.5f))
+    if (horizontal) {
+        Row(backing.size(180.dp, 35.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center) {
+            DeckText(label, size = 17.sp, color = c.ink, weight = FontWeight.SemiBold)
+            LiveText(percent, Modifier.width(87.dp).fillMaxHeight(), color, 24.sp)
+        }
+    } else {
+        Column(backing.width(76.dp).padding(vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            FitText(label, max = 17.sp, color = c.ink)
+            LiveText(percent, Modifier.fillMaxWidth().height(30.dp), color, 23.sp)
+        }
+    }
+}
