@@ -1,0 +1,100 @@
+<div align="center">
+
+# Control Deck
+
+### Your tablet becomes the cockpit of the ship you are flying
+
+A live control panel for Star Citizen on an Android tablet.
+Board a Drake and it turns to rusted steel. Board an Origin and it is porcelain.
+
+![Android](https://img.shields.io/badge/Android-10%2B-3DDC84?logo=android&logoColor=white)
+![Kotlin](https://img.shields.io/badge/Jetpack%20Compose-Kotlin-7F52FF?logo=kotlin&logoColor=white)
+![Windows](https://img.shields.io/badge/Windows%20link-Rust%20%2B%20Tauri-24C8DB?logo=tauri&logoColor=white)
+![License](https://img.shields.io/badge/license-MIT-blue)
+
+![Control Deck in four of its fourteen styles](docs/images/hero.jpg)
+
+</div>
+
+> **Unofficial fan project.** Control Deck is independent. It is not endorsed or supported by Roberts Space Industries or Cloud Imperium Games.
+
+## What it does
+
+- **Fourteen cockpits.** Each ship manufacturer has its own instrument, materials and light. The deck changes by itself when you board, or you pick a style and keep it.
+- **Shields and hull at a glance.** Your ship stands between its shield faces. You see which side is weak, whether it is falling, and how the hull holds.
+- **Warnings you cannot miss.** Missiles, hits, collisions, a lost shield face and a critical hull take over the screen. A hit lights the side it came from.
+- **Quantum travel as a journey.** A small ship moves along the route with the time and distance left.
+- **Keys that work.** Landing gear, lights, ATC, quantum drive, power, flight assists: every action the game offers, up to 191 of them. Pin the ones you use.
+- **A boarding moment.** Take the pilot seat and the cockpit assembles around you, each maker in its own way.
+- **On foot too.** Vitals, surroundings, location, balance and the tracked contract.
+- **English and Ukrainian**, and a demo flight to look around without the game.
+
+![Alarms, quantum travel, systems and the style showroom](docs/images/screens.jpg)
+
+## Get started
+
+You need a PC with Star Citizen 5.0 or newer, an Android 10+ tablet (designed on an 11-inch screen) and a USB cable.
+
+1. Download **control-deck-link.exe** from [Releases](../../releases/latest) and start it.
+2. Connect the tablet and allow USB debugging. [How to turn it on](https://developer.android.com/studio/debug/dev-options)
+3. Press **Install** in the program and confirm on the tablet.
+4. In the game open **Options > Comms, FOIP, VR & Head Tracking** and turn on **Game Telemetry** and **Game Telemetry Actions**.
+5. Copy **Game Telemetry Passphrase** from the same page into the program and press **Send to tablet**.
+
+From then on just plug in the tablet. The program waits in the tray and restores the link whenever the cable is reconnected.
+
+<img src="docs/images/link.jpg" width="380" align="right" alt="Control Deck Link, the Windows program">
+
+**Good to know**
+
+- Windows may warn about an unknown publisher, because the program has no paid signing certificate. The source is here and you can build it yourself.
+- On Xiaomi tablets also turn on **Install via USB** in the developer options.
+- The program uses Google's `adb`. If you do not have it, it offers to download it from Google.
+
+<br clear="right">
+
+## Your data
+
+The deck talks to the game through the official [Star Citizen Telemetry API](https://developers.robertsspaceindustries.com/sc/sdk/5.0.0/telemetry/). Everything travels over the USB cable between your PC and your
+tablet. Nothing is sent anywhere else, there are no accounts and no analytics. The tablet stores the passphrase and your settings. Uninstalling the app deletes both.
+
+## What the game does not allow
+
+- **Power levels.** Systems can be switched on and off. The game neither reports nor accepts how much power a component gets.
+- **Cargo, targets and radar contacts** are not in the telemetry.
+- **Some ground vehicles.** For a Tumbril Cyclone the game names the seat but sends no speed, shields or hull. The deck then shows the vehicle, its style and the keys, and says what is missing.
+- **Automation.** An action is sent only when you press a key. RSI's terms forbid anything else, and so does this project.
+
+Tested with Star Citizen 5.0.205 (LIVE) on a Xiaomi Pad 5. The API is new and may change between game versions. If something stops working after a patch, please [open an issue](../../issues).
+
+## Build it
+
+| Part | Where | Needs |
+|---|---|---|
+| Tablet app | `app/` | JDK 21, Android SDK 37.2 |
+| Windows program | `desktop/` | Rust, Visual Studio C++ tools |
+| Stand-in for the game | `tools/mock-game/` | Rust, `protoc` |
+
+```powershell
+.\gradlew.bat :app:testDebugUnitTest :app:assembleRelease   # the tablet app
+.\desktop\build.ps1                                         # the Windows program, with the tablet app inside
+```
+
+The mock game streams a Drake and then an Origin, so the whole chain can be tested without Star Citizen. See [CONTRIBUTING](CONTRIBUTING.md).
+
+```
+Star Citizen ──gRPC──▶ 127.0.0.1:2942 ──adb reverse, USB──▶ 127.0.0.1:2942 on the tablet ──▶ Control Deck
+```
+
+## License
+
+The code is open source under the [MIT License](LICENSE).
+
+Two parts have their own terms, included in `third_party/`:
+
+- The telemetry `.proto` files come from the [Star Citizen SDK](https://github.com/cig-oss/starcitizen-sdk) and fall under the Star Citizen Developer Terms and Licence. These terms also apply to any tool that connects
+  to the game. Among other things, such tools must stay free of charge.
+- The fonts are under the SIL Open Font License.
+
+Control Deck contains no game artwork or logos. Every instrument is drawn in code. Star Citizen®, Roberts Space Industries® and Cloud Imperium® are registered trademarks of Cloud Imperium Rights LLC and Cloud Imperium Rights Ltd.
+Ship and manufacturer names are used only to describe compatibility.
