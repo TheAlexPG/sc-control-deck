@@ -23,13 +23,31 @@ Board a Drake and it turns to rusted steel. Board an Origin and it is porcelain.
 - **Fourteen cockpits.** Each ship manufacturer has its own instrument, materials and light. The deck changes by itself when you board, or you pick a style and keep it.
 - **Shields and hull at a glance.** Your ship stands between its shield faces. You see which side is weak, whether it is falling, and how the hull holds.
 - **Warnings you cannot miss.** Missiles, hits, collisions, a lost shield face and a critical hull take over the screen. A hit lights the side it came from.
-- **Quantum travel as a journey.** A small ship moves along the route with the time and distance left.
+- **Quantum travel as a journey.** A small ship moves along the route with the time and distance left, while the main instrument opens into a warp tunnel and its electronics glitch.
 - **Keys that work.** Landing gear, lights, ATC, quantum drive, power, flight assists: every action the game offers, up to 191 of them. Pin the ones you use.
 - **A boarding moment.** Take the pilot seat and the cockpit assembles around you, each maker in its own way.
 - **On foot too.** Vitals, surroundings, location, balance and the tracked contract.
 - **English and Ukrainian**, and a demo flight to look around without the game.
 
 ![Alarms, quantum travel, systems and the style showroom](docs/images/screens.jpg)
+
+## See it move
+
+Recorded on a Xiaomi Pad 5 during a simulated flight.
+
+**Quantum travel** in a Drake, a Mirai, an Esperia and a Banu
+
+![The main instrument of four makers turning into a warp tunnel](docs/images/quantum.gif)
+
+**Boarding** a Drake, a Mirai and an Origin
+
+![The cockpit assembling itself in three styles](docs/images/boarding.gif)
+
+**Under fire** in an Aegis
+
+![Hits from several sides followed by a missile warning](docs/images/alarm.gif)
+
+To turn the motion off, switch off **Display effects** on the Link screen.
 
 ## Get started
 
@@ -80,7 +98,7 @@ Tested with Star Citizen 5.0.205 (LIVE) on a Xiaomi Pad 5. The API is new and ma
 .\desktop\build.ps1                                         # the Windows program, with the tablet app inside
 ```
 
-The mock game streams a Drake and then an Origin, so the whole chain can be tested without Star Citizen. See [CONTRIBUTING](CONTRIBUTING.md).
+The mock game streams a Drake and then an Origin, so the whole chain can be tested without Star Citizen. With `--show` it plays the two-minute flight from the animations above. See [CONTRIBUTING](CONTRIBUTING.md).
 
 ```
 Star Citizen ──gRPC──▶ 127.0.0.1:2942 ──adb reverse, USB──▶ 127.0.0.1:2942 on the tablet ──▶ Control Deck
