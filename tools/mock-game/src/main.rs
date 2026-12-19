@@ -1,5 +1,8 @@
 //! Pretends to be the game and prints every action it receives. The pilot walks for 6 seconds, flies a
-//! Drake for 12, walks again and flies an Origin, over and over.
+//! Drake for 12, walks again and flies an Origin, over and over. With `--show` it plays a tour of six
+//! ships with boarding, quantum jumps and two fights instead, which is what the README animations show.
+mod show;
+
 use sc_telemetry_mock::MockServer;
 use sc_telemetry_proto::v1::{self as p, TelemetryStreamResponse};
 use std::time::Duration;
@@ -57,13 +60,23 @@ fn frame(i: u64) -> TelemetryStreamResponse {
 
 #[tokio::main]
 async fn main() {
+    let frames: Vec<_> = if std::env::args().any(|a| a == "--show") {
+        (0..show::length()).map(show::frame).collect()
+    } else {
+        (0..6000).map(frame).collect()
+    };
     let mock = MockServer::builder()
-        .frames((0..6000).map(frame))
+        .frames(frames)
         .interval(Duration::from_millis(50))
         .passphrase(std::env::var("MOCK_PASSPHRASE").unwrap_or_else(|_| "test-passphrase".into()))
         .actions([
             ("v_toggle_landing_system", "spaceship_general"),
             ("v_lights", "lights"),
+            ("v_toggle_qdrive_engagement", "spaceship_quantum"),
+            ("v_master_mode_cycle", "spaceship_movement"),
+            ("v_atc_request", "spaceship_movement"),
+            ("v_flightready", "spaceship_general"),
+            ("v_invoke_ping", "spaceship_radar"),
             ("v_some_future_action", "new_category"),
         ])
         .start()
