@@ -1,0 +1,16 @@
+.gradle/
+build/
+local.properties
+.kotlin/
+*.apk
+target/
+keystore.properties
+*.jks
+*.keystore
+opencode.json
+docs/glimmer/
+docs/design/astra-*.md
+docs/design/before/
+docs/design/round*/
+desktop/gen/
+debug.log
