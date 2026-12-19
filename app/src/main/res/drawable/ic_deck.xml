@@ -1,0 +1,30 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Map the 1024-unit desktop drawing to the central 66 units. -->
+    <group
+        android:scaleX="0.064453125"
+        android:scaleY="0.064453125"
+        android:translateX="21"
+        android:translateY="21">
+        <path
+            android:fillColor="#48c9f4"
+            android:pathData="M192 0H832L1024 192V832L832 1024H192L0 832V192Z" />
+        <path
+            android:fillColor="#0b1b2b"
+            android:pathData="M208 40H816L984 208V816L816 984H208L40 816V208Z" />
+        <group
+            android:pivotX="512"
+            android:pivotY="512"
+            android:rotation="-45">
+            <path
+                android:fillColor="#6ce3ff"
+                android:pathData="M32 448H192V368L256 304H416V384H544V480H416V544H544V640H416V720H256L192 656V576H32Z" />
+            <path
+                android:fillColor="#eefaff"
+                android:pathData="M624 304H784L848 368V448H992V576H848V656L784 720H624Z" />
+        </group>
+    </group>
+</vector>
