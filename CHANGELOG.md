@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+- In open space the deck no longer shows a nonsense distance above ground
+
 ## 0.1.0
 
 First release.
