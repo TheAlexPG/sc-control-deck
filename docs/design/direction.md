@@ -67,3 +67,15 @@ Systems becomes a bank of readable switch states and weapon stations. Pilot puts
 For each size and style, paint four bitmaps once — the maker’s collar, radial trails, edge light and shock wave. A fixed layer clips the glass to the bezel. At 25 fps only the tunnel draw layer reads the clock. Three collars and four sets of trails grow with the square of their age from a point ahead of the nose. Reuse the wave twice at entry and arrival.
 
 Keep the progress rim on telemetry. A fault replays a narrow strip of the recorded instrument with the red and cyan channels offset. The soft pools, figures and alarms stay outside that strip. Never feed the warp clock into panel lights, the keyboard or layout. Idle and alignment need no timer.
+
+## Four arrangements
+
+`Form.kt` picks one by the window, and scales it when the window is smaller than it needs.
+
+- **Wide** (at least 1180 x 720 dp): the cockpit described above.
+- **Tall** (740 x 1040): the main instrument takes the top half, lamps in two rows, gauges below, keys in two rows, tabs at the bottom. On an iPad the lamps shrink to one line, because the instrument must not.
+- **Phone** (380 x 690): one line shows only the lamps that are not green. The readings of all four shield faces stand above and below the instrument, so that it can be as wide as the phone.
+- **Strip** (780 x 350): tabs on a rail at the left, instrument, gauges and keys side by side.
+
+During a jump the route replaces gauges. It never takes height from the main instrument, where the warp is.
+Lists scroll on a phone, switches and keys keep their full touch size, and type goes down to 11 sp instead of 14.

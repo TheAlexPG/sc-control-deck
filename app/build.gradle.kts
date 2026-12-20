@@ -11,8 +11,8 @@ android {
         applicationId = "app.controldeck"
         minSdk = 29
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.2.0"
+        versionCode = 4
+        versionName = "0.3.0"
     }
     // Releases are signed with a private key that is not in the repository. Without keystore.properties
     // the build uses your own debug key, which is fine for a tablet of your own.

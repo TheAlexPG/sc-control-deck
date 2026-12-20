@@ -4,7 +4,7 @@
 
 ### Your tablet becomes the cockpit of the ship you are flying
 
-A live control panel for Star Citizen on an Android tablet.
+A live control panel for Star Citizen on an Android tablet, an iPad or a phone.
 Board a Drake and it turns to rusted steel. Board an Origin and it is porcelain.
 
 ![Android](https://img.shields.io/badge/Android-10%2B-3DDC84?logo=android&logoColor=white)
@@ -27,6 +27,7 @@ Board a Drake and it turns to rusted steel. Board an Origin and it is porcelain.
 - **Keys that work.** Landing gear, lights, ATC, quantum drive, power, flight assists: every action the game offers, up to 191 of them. Pin the ones you use.
 - **A boarding moment.** Take the pilot seat and the cockpit assembles around you, each maker in its own way.
 - **On foot too.** Vitals, surroundings, location, balance and the tracked contract.
+- **Any screen.** An app for Android tablets, or a page in the browser of an iPad, a phone or another computer. Upright or on its side.
 - **English and Ukrainian**, and a demo flight to look around without the game.
 
 ![Alarms, quantum travel, systems and the style showroom](docs/images/screens.jpg)
@@ -51,15 +52,29 @@ To turn the motion off, switch off **Display effects** on the Link screen.
 
 ## Get started
 
-You need a PC with Star Citizen 5.0 or newer, an Android 10+ tablet (designed on an 11-inch screen) and a USB cable.
+You need a PC with Star Citizen 5.0 or newer. Download **control-deck-link.exe** from [Releases](../../releases/latest) and start it.
 
-1. Download **control-deck-link.exe** from [Releases](../../releases/latest) and start it.
-2. Connect the tablet and allow USB debugging. [How to turn it on](https://developer.android.com/studio/debug/dev-options)
-3. Press **Install** in the program and confirm on the tablet.
-4. In the game open **Options > Comms, FOIP, VR & Head Tracking** and turn on **Game Telemetry** and **Game Telemetry Actions**.
-5. Copy **Game Telemetry Passphrase** from the same page into the program and press **Send to tablet**.
+In the game open **Options > Comms, FOIP, VR & Head Tracking**, turn on **Game Telemetry** and **Game Telemetry Actions**, and copy **Game Telemetry Passphrase**. Then choose one of two ways.
+
+### Android tablet, over USB
+
+The fastest link, and nothing goes through the network. Needs Android 10 or newer and a cable.
+
+1. Connect the tablet and allow USB debugging. [How to turn it on](https://developer.android.com/studio/debug/dev-options)
+2. Press **Install** in the program and confirm on the tablet.
+3. Paste the passphrase into the program and press **Send to tablet**.
 
 From then on just plug in the tablet. The program waits in the tray and restores the link whenever the cable is reconnected.
+
+### iPad, phone or another computer, in the browser
+
+Nothing to install on the device. It has to be on the same network as the PC.
+
+1. In the program choose **Browser**, paste the passphrase and press **Start**. Windows asks once about the firewall: allow private networks.
+2. Scan the QR code with the device's camera.
+3. On an iPad or iPhone, **Share > Add to Home Screen** opens the deck full screen from then on.
+
+Sharing is off until you start it. The QR code carries an access key, and **New key** locks out every device that has the old one. The connection inside your network is not encrypted, so share only on a network you trust.
 
 <img src="docs/images/link.jpg" width="380" align="right" alt="Control Deck Link, the Windows program">
 
@@ -73,8 +88,11 @@ From then on just plug in the tablet. The program waits in the tray and restores
 
 ## Your data
 
-The deck talks to the game through the official [Star Citizen Telemetry API](https://developers.robertsspaceindustries.com/sc/sdk/5.0.0/telemetry/). Everything travels over the USB cable between your PC and your
-tablet. Nothing is sent anywhere else, there are no accounts and no analytics. The tablet stores the passphrase and your settings. Uninstalling the app deletes both.
+The deck talks to the game through the official [Star Citizen Telemetry API](https://developers.robertsspaceindustries.com/sc/sdk/5.0.0/telemetry/). With a tablet on the cable, everything stays
+between your PC and that tablet. In a browser it travels through your home network, only after you turn sharing on, only to devices with the access key, and only to addresses inside the network. Nothing is sent anywhere else, there are no
+accounts and no analytics, and the page loads nothing from the internet.
+
+The tablet app stores the passphrase and your settings. Uninstalling it deletes both. For the browser the passphrase stays on the PC, encrypted for your Windows account. The browser stores the access key and your settings.
 
 ## What the game does not allow
 
@@ -83,25 +101,28 @@ tablet. Nothing is sent anywhere else, there are no accounts and no analytics. T
 - **Some ground vehicles.** For a Tumbril Cyclone the game names the seat but sends no speed, shields or hull. The deck then shows the vehicle, its style and the keys, and says what is missing.
 - **Automation.** An action is sent only when you press a key. RSI's terms forbid anything else, and so does this project.
 
-Tested with Star Citizen 5.0.205 (LIVE) on a Xiaomi Pad 5. The API is new and may change between game versions. If something stops working after a patch, please [open an issue](../../issues).
+Tested with Star Citizen 5.0.205 (LIVE) on a Xiaomi Pad 5. The browser version was tested in Chrome and in WebKit, the engine of Safari, with a simulated game. The API is new and may change between game versions. If something stops working after a patch, please [open an issue](../../issues).
 
 ## Build it
 
 | Part | Where | Needs |
 |---|---|---|
-| Tablet app | `app/` | JDK 21, Android SDK 37.2 |
+| Tablet app | `app/`, `shared/` | JDK 21, Android SDK 37.2 |
+| Page for the browser | `web/`, `shared/` | JDK 21 |
 | Windows program | `desktop/` | Rust, Visual Studio C++ tools |
 | Stand-in for the game | `tools/mock-game/` | Rust, `protoc` |
 
 ```powershell
 .\gradlew.bat :app:testDebugUnitTest :app:assembleRelease   # the tablet app
-.\desktop\build.ps1                                         # the Windows program, with the tablet app inside
+.\gradlew.bat :web:deck                                      # the page for the browser
+.\desktop\build.ps1                                         # the Windows program, with both inside
 ```
 
 The mock game streams a Drake and then an Origin, so the whole chain can be tested without Star Citizen. With `--show` it plays the two-minute flight from the animations above. See [CONTRIBUTING](CONTRIBUTING.md).
 
 ```
-Star Citizen ──gRPC──▶ 127.0.0.1:2942 ──adb reverse, USB──▶ 127.0.0.1:2942 on the tablet ──▶ Control Deck
+Star Citizen ──gRPC──▶ 127.0.0.1:2942 ─┬─adb reverse, USB──▶ 127.0.0.1:2942 on the tablet ──▶ Control Deck
+                                       └─Control Deck Link ──WebSocket, home network──▶ Control Deck in a browser
 ```
 
 ## License

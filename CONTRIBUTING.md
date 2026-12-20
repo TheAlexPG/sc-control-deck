@@ -7,12 +7,18 @@ Never post your telemetry passphrase.
 
 | Folder | What |
 |---|---|
-| `app/.../telemetry` | Link to the game, frame mapping, tracking of threats, jumps and boarding, the demo flight |
-| `app/.../model` | What the screens can show |
-| `app/.../style`, `app/.../ui` | The look: fourteen makers, instruments, screens, effects. Start with `docs/design/direction.md` |
-| `app/.../text` | Every word on the tablet, in both languages |
+| `shared` | The deck itself. Both `app` and `web` compile this folder, so it may not use Android or browser classes |
+| `shared/.../telemetry` | Frame mapping, tracking of threats, jumps and boarding, the demo flight |
+| `shared/.../model` | What the screens can show |
+| `shared/.../style`, `shared/.../ui` | The look: fourteen makers, instruments, screens, effects. Start with `docs/design/direction.md`. `Form.kt` holds the four arrangements for tablets and phones |
+| `shared/.../text` | Every word on the deck, in both languages |
+| `app` | What only Android has: the window, the link over USB, the fonts |
+| `web` | What only a browser has: the page, the link through Control Deck Link |
+| `proto` | RSI's telemetry messages as Kotlin classes |
 | `desktop` | Control Deck Link: Rust in `src`, the window in `frontend` |
 | `tools/mock-game` | A stand-in for the game, built on RSI's own test server |
+
+What a screen needs from its device is in the two `Platform.kt` files, one in `app` and one in `web`, with the same functions.
 
 ## Test without the game
 
@@ -23,6 +29,9 @@ adb reverse tcp:2942 tcp:<number>                        # quit Control Deck Lin
 ```
 
 Enter `test-passphrase` on the tablet. With `MOCK_PORT=<number>` set, `gradlew :app:testDebugUnitTest` also runs the connection tests.
+
+For the browser, start Control Deck Link with `CONTROL_DECK_GAME=127.0.0.1:<number>` and turn on sharing. To look at a layout without any of this, build `:web:deck` and serve `web/build/deck` with any web server: without a
+key the page opens the demo flight. Try 1180 x 820, 820 x 1180, 390 x 844 and 844 x 390.
 
 ## Rules
 

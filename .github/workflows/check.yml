@@ -17,7 +17,7 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@v4
       - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" > /dev/null
-      - run: chmod +x gradlew && ./gradlew :app:testDebugUnitTest :app:assembleRelease --console=plain
+      - run: chmod +x gradlew && ./gradlew :app:testDebugUnitTest :app:assembleRelease :web:deck --console=plain
 
   windows:
     runs-on: windows-latest

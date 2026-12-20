@@ -268,7 +268,7 @@ object UkrainianStrings : Strings {
         "На ПК запусти Control Deck Link і ввімкни доступ у мережі.",
         "У грі: Options, Comms, FOIP, VR & Head Tracking. Увімкни Game Telemetry і Game Telemetry Actions.",
         "Встав фразу доступу з гри в Control Deck Link.",
-        "Скануй QR-код цим пристроєм. На iPad «Поділитися» і «На початковий екран» відкриють пульт на весь екран.",
+        "Скануй QR-код цим пристроєм. На iPad «Поширити» і «На Початковий екран» відкриють пульт на весь екран.",
     )
     override val notLoaded = "Не вдалося завантажити Control Deck з ПК. Перевір, чи ввімкнено доступ у мережі, і онови сторінку."
     override val allNominal = "Усі системи в нормі"
