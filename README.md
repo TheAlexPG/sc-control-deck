@@ -2,17 +2,18 @@
 
 # Control Deck
 
-### Your tablet becomes the cockpit of the ship you are flying
+### Your tablet, iPad or phone becomes the cockpit of the ship you are flying
 
-A live control panel for Star Citizen on an Android tablet, an iPad or a phone.
+A live control panel for Star Citizen, as an Android app or in any browser on your home network.
 Board a Drake and it turns to rusted steel. Board an Origin and it is porcelain.
 
 ![Android](https://img.shields.io/badge/Android-10%2B-3DDC84?logo=android&logoColor=white)
+![Browser](https://img.shields.io/badge/Browser-iPad%2C%20phone%2C%20PC-1E88E5?logo=safari&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Jetpack%20Compose-Kotlin-7F52FF?logo=kotlin&logoColor=white)
 ![Windows](https://img.shields.io/badge/Windows%20link-Rust%20%2B%20Tauri-24C8DB?logo=tauri&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
-![Control Deck in four of its fourteen styles](docs/images/hero.jpg)
+![Control Deck in four of its fourteen styles, under fire and in quantum travel](docs/images/hero.jpg)
 
 </div>
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## Not released yet
+
+- The demo flight shows a jump speed that matches its distance and arrival time
+
 ## 0.3.0
 
 - The deck runs in a browser: Control Deck Link can share it with an iPad, a phone or another computer on the home network. Off until you turn it on, protected by an access key, and the game's passphrase stays on the PC
