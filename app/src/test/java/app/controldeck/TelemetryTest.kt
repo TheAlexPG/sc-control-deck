@@ -9,25 +9,19 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import sc.game.telemetry.v1.Api.TelemetryStreamResponse
-import sc.game.telemetry.v1.Api.TriggerGameActionStatus
-import sc.game.telemetry.v1.Types
+import sc.game.telemetry.v1.*
 
 class TelemetryTest {
-    private fun vehicle(edit: Types.VehicleState.Builder.() -> Unit): TelemetryStreamResponse = TelemetryStreamResponse.newBuilder()
-        .setVehicle(Types.VehicleFrame.newBuilder().setState(Types.VehicleState.newBuilder().setClassName("DRAK_Cutlass_Black").apply(edit)))
-        .build()
+    private fun vehicle(state: VehicleState = VehicleState()) =
+        TelemetryStreamResponse(vehicle = VehicleFrame(state = state.copy(class_name = "DRAK_Cutlass_Black")))
 
-    private fun contract(revision: Int, title: String?): TelemetryStreamResponse {
-        val tracked = Types.ActorContract.newBuilder().setRevision(revision)
-        if (title != null) tracked.setDetails(Types.ContractDetails.newBuilder().setTitle(title))
-        return TelemetryStreamResponse.newBuilder()
-            .setActor(Types.ActorFrame.newBuilder().setState(Types.ActorState.newBuilder().setTrackedContract(tracked)))
-            .build()
-    }
+    private fun actor(state: ActorState) = TelemetryStreamResponse(actor = ActorFrame(state = state))
+
+    private fun contract(revision: Int, title: String?) =
+        actor(ActorState(tracked_contract = ActorContract(revision = revision, details = title?.let { ContractDetails(title = it) })))
 
     @Test fun missingValuesStayMissing() {
-        val ship = FrameMapper().map(vehicle {}).ship!!
+        val ship = FrameMapper().map(vehicle()).ship!!
         assertEquals("DRAK_Cutlass_Black", ship.name)
         assertNull(ship.hull)
         assertNull(ship.shieldLevel)
@@ -41,10 +35,7 @@ class TelemetryTest {
 
     @Test fun realZeroIsNotMissing() {
         val ship = FrameMapper().map(
-            vehicle {
-                setHealth(0f)
-                setShields(Types.VehicleShields.newBuilder().addFaces(0f).addFaces(1.4f))
-            },
+            vehicle(VehicleState(health = 0f, shields = VehicleShields(faces = listOf(0f, 1.4f)))),
         ).ship!!
         assertEquals(0f, ship.hull!!, 0f)
         assertEquals(listOf(0f, 1f), ship.shieldFaces)
@@ -53,7 +44,7 @@ class TelemetryTest {
     /** Recorded in 5.0.205.33738: in open space the game reports 3.4028235e38 metres above ground. */
     @Test fun thereIsNoGroundInOpenSpace() {
         fun above(metres: Float) = FrameMapper().map(
-            vehicle { setFlight(Types.VehicleFlight.newBuilder().setInstruments(Types.VehicleFlightInstruments.newBuilder().setRadarAltitude(metres))) },
+            vehicle(VehicleState(flight = VehicleFlight(instruments = VehicleFlightInstruments(radar_altitude = metres)))),
         ).ship!!.radarAltitude
         assertNull(above(Float.MAX_VALUE))
         assertEquals(4.5f, above(4.5f)!!, 0f)
@@ -71,30 +62,26 @@ class TelemetryTest {
         assertEquals("B", m.map(contract(2, "B")).pilot!!.contract!!.title)
     }
 
-    private fun sitting(seat: String, role: Types.ActorCrewRole): TelemetryStreamResponse = TelemetryStreamResponse.newBuilder().setActor(
-        Types.ActorFrame.newBuilder().setState(Types.ActorState.newBuilder().setSeatName(seat).setCrewRole(role)),
-    ).build()
+    private fun sitting(seat: String, role: ActorCrewRole) = actor(ActorState(seat_name = seat, crew_role = role))
 
     /** Recorded in 5.0.205.33738: driving a Cyclone, the game sent no vehicle part at all. */
     @Test fun aVehicleWithoutDataIsKnownByItsSeat() {
-        val ship = FrameMapper().map(sitting("TMBL_Cyclone_SCItem_Seat_Driver_1234567890", Types.ActorCrewRole.ACTOR_CREW_ROLE_PILOT)).ship!!
+        val ship = FrameMapper().map(sitting("TMBL_Cyclone_SCItem_Seat_Driver_1234567890", ActorCrewRole.ACTOR_CREW_ROLE_PILOT)).ship!!
         assertEquals("Tumbril Cyclone", ship.name)
         assertEquals(false, ship.reported)
         assertEquals("greycat", StyleMatch.idFor(ship.className, ship.manufacturer))
-        assertTrue(FrameMapper().map(vehicle {}).ship!!.reported)
+        assertTrue(FrameMapper().map(vehicle()).ship!!.reported)
     }
 
     @Test fun otherSeatsAreNotVehicles() {
-        assertNull(FrameMapper().map(sitting("TMBL_Cyclone_SCItem_Seat_Driver_1", Types.ActorCrewRole.ACTOR_CREW_ROLE_UNSPECIFIED)).ship)
-        assertNull(FrameMapper().map(sitting("Bar_Stool_SCItem_Seat_2", Types.ActorCrewRole.ACTOR_CREW_ROLE_CREW)).ship)
-        assertNull(FrameMapper().map(sitting("", Types.ActorCrewRole.ACTOR_CREW_ROLE_PILOT)).ship)
+        assertNull(FrameMapper().map(sitting("TMBL_Cyclone_SCItem_Seat_Driver_1", ActorCrewRole.ACTOR_CREW_ROLE_UNSPECIFIED)).ship)
+        assertNull(FrameMapper().map(sitting("Bar_Stool_SCItem_Seat_2", ActorCrewRole.ACTOR_CREW_ROLE_CREW)).ship)
+        assertNull(FrameMapper().map(sitting("", ActorCrewRole.ACTOR_CREW_ROLE_PILOT)).ship)
     }
 
     @Test fun theStarIsNotListedTwice() {
-        val location = Types.ActorLocation.newBuilder()
-        for (name in listOf("Stanton System", "Stanton", "microTech", "New Babbage")) location.addHierarchy(Types.LocationName.newBuilder().setDisplayName(name))
-        val frame = TelemetryStreamResponse.newBuilder()
-            .setActor(Types.ActorFrame.newBuilder().setState(Types.ActorState.newBuilder().setLocation(location))).build()
+        val places = listOf("Stanton System", "Stanton", "microTech", "New Babbage").map { LocationName(display_name = it) }
+        val frame = actor(ActorState(location = ActorLocation(hierarchy = places)))
         assertEquals(listOf("Stanton System", "microTech", "New Babbage"), FrameMapper().map(frame).pilot!!.location)
     }
 

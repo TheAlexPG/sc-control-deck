@@ -3,7 +3,6 @@ import java.util.Properties
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
-    id("com.google.protobuf")
 }
 android {
     namespace = "app.controldeck"
@@ -36,22 +35,15 @@ android {
         }
     }
     buildFeatures { compose = true }
+    // The deck itself. The web module compiles the same folder for the browser.
+    sourceSets["main"].kotlin.directories.add("../shared/kotlin")
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
 }
-protobuf {
-    protoc { artifact = "com.google.protobuf:protoc:4.37.1" }
-    plugins { create("grpc") { artifact = "io.grpc:protoc-gen-grpc-java:1.86.0" } }
-    generateProtoTasks {
-        all().configureEach {
-            builtins { create("java") { option("lite") } }
-            plugins { create("grpc") { option("lite") } }
-        }
-    }
-}
 dependencies {
+    implementation(project(":proto"))
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
@@ -61,9 +53,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     implementation("io.grpc:grpc-okhttp:1.86.0")
-    implementation("io.grpc:grpc-protobuf-lite:1.86.0")
     implementation("io.grpc:grpc-stub:1.86.0")
-    implementation("com.google.protobuf:protobuf-javalite:4.37.1")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
 }

@@ -3,6 +3,7 @@ package app.controldeck
 import app.controldeck.model.DeckState
 import app.controldeck.model.LinkPhase
 import app.controldeck.telemetry.GameLink
+import app.controldeck.telemetry.GrpcGame
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
@@ -22,7 +23,7 @@ class MockGameTest {
 
     private fun link(): GameLink {
         assumeTrue("MOCK_PORT is not set", port != null)
-        return GameLink(port = port!!)
+        return GameLink(GrpcGame(port = port!!))
     }
 
     private fun <T> within(block: suspend () -> T): T = runBlocking { withTimeout(10_000) { block() } }
@@ -55,7 +56,7 @@ class MockGameTest {
     }
 
     @Test fun saysSoWhenTheGameIsNotRunning() {
-        val state = within { GameLink(port = 1).stream(good).first { it.link != LinkPhase.Connecting } }
+        val state = within { GameLink(GrpcGame(port = 1)).stream(good).first { it.link != LinkPhase.Connecting } }
         assertEquals(LinkPhase.GameNotReachable, state.link)
     }
 }

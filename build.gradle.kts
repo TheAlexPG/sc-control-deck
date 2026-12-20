@@ -1,5 +1,7 @@
 plugins {
     id("com.android.application") version "9.5.3" apply false
+    id("org.jetbrains.kotlin.multiplatform") version "2.5.0" apply false
     id("org.jetbrains.kotlin.plugin.compose") version "2.5.0" apply false
-    id("com.google.protobuf") version "0.10.1" apply false
+    id("org.jetbrains.compose") version "1.13.0" apply false
+    id("com.squareup.wire") version "7.2.2" apply false
 }

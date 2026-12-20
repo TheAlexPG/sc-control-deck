@@ -9,11 +9,19 @@ import androidx.activity.viewModels
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import app.controldeck.platform.Preferences
+import app.controldeck.telemetry.GrpcGame
 import app.controldeck.telemetry.PairFile
 import app.controldeck.ui.DeckApp
 
 class MainActivity : ComponentActivity() {
-    private val model: DeckViewModel by viewModels()
+    private val model: DeckViewModel by viewModels {
+        viewModelFactory {
+            initializer { DeckViewModel(Preferences(getSharedPreferences("deck", MODE_PRIVATE)), GrpcGame()) }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

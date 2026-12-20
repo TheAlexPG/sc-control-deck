@@ -1,0 +1,36 @@
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #0b121a;
+  overscroll-behavior: none;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Clear of the camera and the rounded corners, also when opened from the home screen. */
+#deck {
+  position: fixed;
+  top: env(safe-area-inset-top);
+  right: env(safe-area-inset-right);
+  bottom: env(safe-area-inset-bottom);
+  left: env(safe-area-inset-left);
+}
+
+#boot {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 2rem;
+  color: #9fd8ff;
+  font: 600 1.4rem/1.4 system-ui, sans-serif;
+  text-align: center;
+  pointer-events: none;
+  animation: boot 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes boot { from { opacity: .45 } to { opacity: 1 } }
