@@ -270,6 +270,9 @@ object UkrainianStrings : Strings {
         "Встав фразу доступу з гри в Control Deck Link.",
         "Скануй QR-код цим пристроєм. На iPad «Поділитися» і «На початковий екран» відкриють пульт на весь екран.",
     )
+    override val notLoaded = "Не вдалося завантажити Control Deck з ПК. Перевір, чи ввімкнено доступ у мережі, і онови сторінку."
+    override val allNominal = "Усі системи в нормі"
+    override val quantumShort = "Квант"
     override val accessKey = "Ключ доступу"
     override val aboutBrowserData = "Дані йдуть домашньою мережею між ПК і цим пристроєм і більше нікуди. З'єднання не зашифроване. Фраза доступу з гри лишається на ПК."
     override val connect = "З'єднати"

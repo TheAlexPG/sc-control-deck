@@ -14,7 +14,7 @@ class LanguageTest {
     private val cyrillic = Regex("\\p{IsCyrillic}")
 
     /** Game terms and units that are the same in both languages. */
-    private val sameInBoth = setOf("NAV", "SCM", "Stealth", "VTOL", "G-Safe", "ESP")
+    private val sameInBoth = setOf("NAV", "SCM", "Stealth", "VTOL", "G-Safe", "ESP", UkrainianStrings.tag)
 
     /** Every text of one language, by the name of the member and its argument. */
     private fun all(s: Strings): Map<String, String> {
@@ -67,10 +67,10 @@ class LanguageTest {
 
     /** Text written straight into a screen would not be translated, so only the dictionary may hold it. */
     @Test fun noScreenHasItsOwnText() {
-        val root = File("src/main/java/app/controldeck")
-        assertTrue(root.isDirectory)
+        val roots = listOf("src/main/java", "../shared/kotlin", "../web/src/webMain/kotlin").map(::File)
+        roots.forEach { assertTrue("$it is missing", it.isDirectory) }
         val words = Regex("\"[A-Z][a-z]+( [a-z]+)+[.!?]?\"")
-        val bad = root.walkTopDown().filter { it.extension == "kt" && it.parentFile.name != "text" }.flatMap { file ->
+        val bad = roots.asSequence().flatMap { it.walkTopDown() }.filter { it.extension == "kt" && it.parentFile.name != "text" }.flatMap { file ->
             file.readLines().mapIndexedNotNull { i, line ->
                 val code = line.substringBefore("//")
                 val literal = cyrillic.containsMatchIn(code) || (file.parentFile.name == "ui" && words.containsMatchIn(code))

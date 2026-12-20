@@ -42,11 +42,15 @@ fun FitText(
     text: String, modifier: Modifier = Modifier, max: TextUnit = 18.sp,
     color: Color = LocalDeckStyle.current.colors.ink, weight: FontWeight = FontWeight.SemiBold,
     font: FontFamily = LocalDeckStyle.current.body, lines: Int = 1, align: TextAlign = TextAlign.Start,
-) = BasicText(
-    text, modifier, maxLines = lines,
-    style = TextStyle(color = color, fontWeight = weight, fontFamily = font, fontFeatureSettings = "tnum", textAlign = align),
-    autoSize = remember(max) { TextAutoSize.StepBased(14.sp, max, 1.sp) },
-)
+) {
+    val min = LocalForm.current.smallest
+    BasicText(
+        // A single word shrinks to its line. Two lines would break it in the middle.
+        text, modifier, maxLines = if (' ' in text.trim()) lines else 1,
+        style = TextStyle(color = color, fontWeight = weight, fontFamily = font, fontFeatureSettings = "tnum", textAlign = align),
+        autoSize = remember(min, max) { TextAutoSize.StepBased(min, max, 1.sp) },
+    )
+}
 
 @Composable
 fun Panel(modifier: Modifier = Modifier, title: String? = null, padding: Dp = 13.dp, content: @Composable ColumnScope.() -> Unit) {

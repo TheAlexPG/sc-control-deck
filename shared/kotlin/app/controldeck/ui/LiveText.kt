@@ -13,7 +13,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.TextUnit
-import androidx.compose.ui.unit.sp
 import app.controldeck.platform.rememberLineType
 import app.controldeck.style.DeckFonts
 
@@ -32,11 +31,12 @@ internal fun LiveText(
     font: FontFamily = DeckFonts.Play, align: TextAlign = TextAlign.Center, speed: Boolean = false,
 ) {
     val newType = rememberLineType(font, FontWeight.Bold, color, align)
-    val drawing = remember(value, newType, max, align, speed) {
+    val least = LocalForm.current.smallest
+    val drawing = remember(value, newType, max, least, align, speed) {
         Modifier.graphicsLayer().drawWithCache {
             val type = newType()
             type.size = max.toPx()
-            val minimum = 14.sp.toPx()
+            val minimum = least.toPx()
             val large = (type.size * minOf(1f, size.height / type.height)).coerceAtLeast(minimum)
             type.size = large
             val digit = if (speed) (0..9).maxOf { type.width(it.toString()) } else 0f

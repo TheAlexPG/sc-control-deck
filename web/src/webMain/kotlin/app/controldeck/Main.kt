@@ -13,6 +13,7 @@ import androidx.compose.ui.window.ComposeViewport
 import app.controldeck.platform.LocalStore
 import app.controldeck.platform.deckFont
 import app.controldeck.platform.fontFiles
+import app.controldeck.text.Language
 import app.controldeck.ui.DeckApp
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -39,7 +40,7 @@ fun main() {
         try {
             fonts.map { async { fontFiles[it] = download("fonts/$it.ttf") } }.awaitAll()
         } catch (e: LoadFailure) {
-            showBootMessage("Control Deck could not be loaded from the PC. Check that sharing is on and reload the page.")
+            showBootMessage(Language.of(LocalStore.read("language")).strings.notLoaded)
             return@launch
         }
         val model = DeckViewModel(LocalStore, BrowserGame(), browser = true)

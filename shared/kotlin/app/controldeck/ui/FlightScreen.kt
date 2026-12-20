@@ -9,6 +9,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -55,66 +56,130 @@ internal fun FlightScreen(frame: State<DeckState>, model: DeckViewModel, ship: F
         family == Bridge.Atrium -> 250.dp
         else -> 276.dp
     }
-    Column(Modifier.fillMaxSize(), gap) {
-        Row(Modifier.weight(1f), gap) {
-            if (lamps.isNotEmpty()) Lights(lamps, Modifier.width(rackWidth).fillMaxHeight().arrive(clock, 0))
-            Hero(ship, Modifier.weight(1f).fillMaxHeight(), threats)
-            if (reported) Services(ship, journey, Modifier.width(serviceWidth).fillMaxHeight())
-            else Panel(Modifier.width(serviceWidth).align(Alignment.CenterVertically).arrive(clock, 1), LocalStrings.current.flightData, 16.dp) {
-                DeckText(LocalStrings.current.notReported, size = 18.sp, color = LocalDeckStyle.current.colors.inkDim, lines = 6)
+    when (LocalForm.current) {
+        Form.Wide -> Column(Modifier.fillMaxSize(), gap) {
+            Row(Modifier.weight(1f), gap) {
+                if (lamps.isNotEmpty()) Lights(lamps, Modifier.width(rackWidth).fillMaxHeight().arrive(clock, 0))
+                Hero(ship, Modifier.weight(1f).fillMaxHeight(), threats)
+                if (reported) Services(ship, journey, Modifier.width(serviceWidth).fillMaxHeight())
+                else NotReported(Modifier.width(serviceWidth).align(Alignment.CenterVertically).arrive(clock, 1))
+            }
+            if (pins.isNotEmpty()) KeyBank(model, ship, pins, Modifier.fillMaxWidth(), pins.size, 88.dp)
+        }
+        Form.Tall -> BoxWithConstraints(Modifier.fillMaxSize()) {
+            // An iPad is shorter than an Android tablet. What it lacks must not come out of the main instrument.
+            val short = maxHeight < 960.dp
+            Column(Modifier.fillMaxSize(), gap) {
+                Hero(ship, Modifier.weight(1f).fillMaxWidth(), threats)
+                if (lamps.isNotEmpty()) {
+                    val line = Modifier.fillMaxWidth().arrive(clock, 0)
+                    if (short) LampLine(lamps, ship, false, line.height(36.dp)) else LampGrid(lamps, line)
+                }
+                if (!reported) NotReported(Modifier.fillMaxWidth().arrive(clock, 1))
+                else if (journey) Row(Modifier.fillMaxWidth().height(196.dp), gap) {
+                    QuantumPanel(ship, Modifier.weight(1.7f).fillMaxHeight().arrive(clock, 2))
+                    Reserves(ship, Modifier.weight(1f).fillMaxHeight().arrive(clock, 1), compact = true)
+                } else Row(Modifier.fillMaxWidth().height(if (short) 132.dp else 148.dp), gap) {
+                    Reserves(ship, Modifier.weight(1f).fillMaxHeight().arrive(clock, 1), compact = true)
+                    if (ship.hasDrive) QuantumPanel(ship, Modifier.weight(.72f).fillMaxHeight().arrive(clock, 2))
+                    Metrics(ship, Modifier.weight(1f).fillMaxHeight().arrive(clock, 3))
+                }
+                if (pins.isNotEmpty()) KeyBank(model, ship, pins, Modifier.fillMaxWidth(),
+                    if (pins.size > 5) (pins.size + 1) / 2 else pins.size, if (short) 72.dp else 84.dp)
             }
         }
-        if (pins.isNotEmpty()) KeyBank(model, ship, pins)
+        Form.Phone -> Column(Modifier.fillMaxSize(), Arrangement.spacedBy(7.dp)) {
+            Hero(ship, Modifier.weight(1f).fillMaxWidth(), threats)
+            if (lamps.isNotEmpty()) LampLine(lamps, ship, !journey, Modifier.fillMaxWidth().height(32.dp).arrive(clock, 0))
+            if (!reported) NotReported(Modifier.fillMaxWidth().arrive(clock, 1))
+            else if (journey) QuantumPanel(ship, Modifier.height(138.dp).fillMaxWidth().arrive(clock, 2))
+            else Row(Modifier.fillMaxWidth().height(124.dp), Arrangement.spacedBy(7.dp)) {
+                Reserves(ship, Modifier.weight(1f).fillMaxHeight().arrive(clock, 1), compact = true)
+                Metrics(ship, Modifier.weight(1f).fillMaxHeight().arrive(clock, 3))
+            }
+            if (pins.isNotEmpty()) KeyBank(model, ship, pins, Modifier.fillMaxWidth(), minOf(pins.size, 4), 70.dp)
+        }
+        Form.Strip -> Row(Modifier.fillMaxSize(), Arrangement.spacedBy(7.dp)) {
+            Hero(ship, Modifier.weight(1f).fillMaxHeight(), threats)
+            Column(Modifier.width(226.dp).fillMaxHeight(), Arrangement.spacedBy(7.dp)) {
+                if (lamps.isNotEmpty()) LampLine(lamps, ship, !journey, Modifier.fillMaxWidth().height(32.dp).arrive(clock, 0))
+                if (!reported) NotReported(Modifier.fillMaxWidth().arrive(clock, 1))
+                else if (journey) QuantumPanel(ship, Modifier.weight(1f).fillMaxWidth().arrive(clock, 2))
+                else {
+                    Reserves(ship, Modifier.weight(1f).fillMaxWidth().arrive(clock, 1), compact = true)
+                    Metrics(ship, Modifier.weight(1f).fillMaxWidth().arrive(clock, 3))
+                }
+            }
+            if (pins.isNotEmpty()) KeyBank(model, ship, pins, Modifier.width(212.dp).fillMaxHeight(), 2, null)
+        }
     }
+}
+
+private val Flight.hasDrive: Boolean
+    @Composable get() = flags.select { it?.phase != null }.value
+
+@Composable
+private fun NotReported(modifier: Modifier) = Panel(modifier, LocalStrings.current.flightData, 16.dp) {
+    DeckText(LocalStrings.current.notReported, size = 18.sp, color = LocalDeckStyle.current.colors.inkDim, lines = 6)
 }
 
 @Composable
 private fun Services(ship: Flight, journey: Boolean, modifier: Modifier) {
     val clock = LocalAssembly.current
-    val hasDrive by ship.flags.select { it?.phase != null }
     val family = LocalDeckStyle.current.hero.bridge
     val titled = !journey && family in listOf(Bridge.Freight, Bridge.Workshop, Bridge.Driver)
     Column(modifier, gap) {
         Reserves(ship, Modifier.weight(1f).fillMaxWidth().arrive(clock, 1), compact = !titled)
-        if (hasDrive) {
+        if (ship.hasDrive) {
             QuantumPanel(ship, Modifier.height(if (journey) 202.dp else 92.dp).fillMaxWidth().arrive(clock, 2))
         }
         Metrics(ship, Modifier.weight(.96f).fillMaxWidth().arrive(clock, 3), tall = titled)
     }
 }
 
+/** [rowHeight] null means that the rows share the height the bank is given. */
 @Composable
-private fun KeyBank(model: DeckViewModel, ship: Flight, actions: List<DeckAction>) {
+private fun KeyBank(
+    model: DeckViewModel, ship: Flight, actions: List<DeckAction>, modifier: Modifier, columns: Int, rowHeight: Dp?,
+) {
     val clock = LocalAssembly.current
     val str = LocalStrings.current
-    val width = minOf(actions.size * 264, 1108).dp
+    val pocket = LocalForm.current.pocket
+    val width = minOf(columns * 264, 1108).dp
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    BoxWithConstraints(Modifier.fillMaxWidth().height(88.dp), Alignment.Center) {
+    BoxWithConstraints(modifier, Alignment.Center) {
         // Fit the complete keyboard once, allowing space for the largest press receipt.
-        val cell = (minOf(maxWidth, width) - 7.dp*(actions.size-1))/actions.size
-        val legend = remember(actions, str, cell, measurer, density) {
+        val cell = (minOf(maxWidth, width) - 7.dp*(columns-1))/columns
+        val legend = remember(actions, str, cell, measurer, density, pocket) {
             with(density) {
-                val available = (cell - 39.dp).roundToPx().coerceAtLeast(1)
-                (18 downTo 14).firstOrNull { points ->
+                val available = (cell - if (pocket) 20.dp else 39.dp).roundToPx().coerceAtLeast(1)
+                val sizes = if (pocket) 15 downTo 11 else 18 downTo 14
+                sizes.firstOrNull { points ->
                     actions.all { action ->
                         val label = ActionNames.label(action.id, str)
                         val lines = if (label.length < 22 || ActionNames.needsConfirmation(action.id)) 2 else 3
                         !measurer.measure(label, legendStyle(points.sp), maxLines = lines,
                             constraints = Constraints(maxWidth = available)).hasVisualOverflow
                     }
-                }?.sp ?: 14.sp
+                }?.sp ?: sizes.last.sp
             }
         }
-        Row(Modifier.width(width).fillMaxHeight(), Arrangement.spacedBy(7.dp)) {
-            actions.forEachIndexed { index, action ->
-                key(action.id) {
-                    val on by ship.flags.select { it != null && isOn(action.id, it) }
-                    val position = clock?.keyPosition(index, actions.size) ?: (index+.5f)/actions.size
-                    Box(Modifier.weight(1f).fillMaxHeight().ignite(clock, position)) {
-                        ActionPad(action, model, Modifier.fillMaxSize(), on = on, legend = legend)
-                        KeyLight(Modifier.align(Alignment.BottomCenter).fillMaxWidth(.62f).height(7.dp),
-                            position, on)
+        val spacing = Arrangement.spacedBy(7.dp)
+        Column(if (rowHeight == null) Modifier.fillMaxSize() else Modifier.width(width), spacing) {
+            actions.chunked(columns).forEachIndexed { r, row ->
+                Row(Modifier.fillMaxWidth().then(if (rowHeight == null) Modifier.weight(1f) else Modifier.height(rowHeight)), spacing) {
+                    row.forEachIndexed { c, action ->
+                        val index = r * columns + c
+                        key(action.id) {
+                            val on by ship.flags.select { it != null && isOn(action.id, it) }
+                            val position = clock?.keyPosition(index, actions.size) ?: ((index+.5f)/actions.size)
+                            Box(Modifier.weight(1f).fillMaxHeight().ignite(clock, position)) {
+                                ActionPad(action, model, Modifier.fillMaxSize(), on = on, legend = legend)
+                                KeyLight(Modifier.align(Alignment.BottomCenter).fillMaxWidth(.62f).height(7.dp),
+                                    position, on)
+                            }
+                        }
                     }
                 }
             }
@@ -166,9 +231,12 @@ fun ActionPad(
             }
         } else {
             val label = ActionNames.label(action.id, str)
-            if (!guarded && label.length < 22) CommandGlyph(action.id, if (ink == s.colors.onAccent) ink else s.colors.accent)
+            val pocket = LocalForm.current.pocket
+            if (pocket && mine != null) Indicator()
+            else if (!guarded && label.length < 22) CommandGlyph(action.id, if (ink == s.colors.onAccent) ink else s.colors.accent)
             Row(Modifier.weight(1f, fill = false), Arrangement.spacedBy(5.dp), Alignment.CenterVertically) {
-                Indicator()
+                // A small key has no width to spare. There the answer to a press takes the symbol's place.
+                if (!pocket) Indicator()
                 BasicText(label, maxLines = 3, style = legendStyle(legend).copy(color = ink))
             }
         }
@@ -225,13 +293,34 @@ private fun NoShip(frame: State<DeckState>, model: DeckViewModel) {
     val hasPilot by frame.select { it.pilot != null }
     val str = LocalStrings.current
     val s = LocalDeckStyle.current
-    Row(Modifier.fillMaxSize(), Arrangement.spacedBy(32.dp), Alignment.CenterVertically) {
-        val clock = LocalAssembly.current
-        Instrument(s, Modifier.weight(1f).fillMaxHeight(.8f).lockBezel(clock))
-        Column(Modifier.weight(1.25f).arrive(clock, 1), Arrangement.spacedBy(18.dp)) {
-            FitText(str.noShipTitle(link,hasPilot), max = 32.sp, lines = 2)
-            DeckText(str.noShipHelp(link,hasPilot),size = 19.sp,color = s.colors.inkDim,lines = 5)
-            if (link != LinkPhase.Live) DeckButton(str.showDemo,{ model.setDemo(true) },Modifier.size(230.dp,64.dp))
+    val clock = LocalAssembly.current
+    val form = LocalForm.current
+    BesideOrBelow(
+        { modifier -> Instrument(s, modifier.lockBezel(clock)) },
+        Modifier.arrive(clock, 1),
+    ) {
+        FitText(str.noShipTitle(link,hasPilot), max = if (form.pocket) 24.sp else 32.sp, lines = 2)
+        DeckText(str.noShipHelp(link,hasPilot),size = if (form.pocket) 16.sp else 19.sp,color = s.colors.inkDim,lines = 5)
+        if (link != LinkPhase.Live) DeckButton(str.showDemo,{ model.setDemo(true) },Modifier.size(230.dp,if (form.pocket) 52.dp else 64.dp))
+    }
+}
+
+/** A quiet instrument with a few words: next to it on a wide deck, under it on an upright one. */
+@Composable
+internal fun BesideOrBelow(
+    instrument: @Composable (Modifier) -> Unit, modifier: Modifier = Modifier, words: @Composable ColumnScope.() -> Unit,
+) {
+    val form = LocalForm.current
+    val spacing = Arrangement.spacedBy(if (form.pocket) 10.dp else 18.dp)
+    if (form == Form.Wide || form == Form.Strip) {
+        Row(Modifier.fillMaxSize(), Arrangement.spacedBy(32.dp), Alignment.CenterVertically) {
+            instrument(Modifier.weight(1f).fillMaxHeight(.8f))
+            Column(modifier.weight(1.25f), spacing, content = words)
+        }
+    } else {
+        Column(Modifier.fillMaxSize().padding(horizontal = 12.dp), Arrangement.spacedBy(28.dp, Alignment.CenterVertically)) {
+            instrument(Modifier.fillMaxWidth().weight(1f, fill = false).aspectRatio(1.15f))
+            Column(modifier.fillMaxWidth(), spacing, content = words)
         }
     }
 }

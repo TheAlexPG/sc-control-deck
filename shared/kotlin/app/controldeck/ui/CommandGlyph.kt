@@ -28,7 +28,8 @@ internal fun CommandGlyph(id: String, color: Color) {
         "v_flightready" -> Symbol.Ready
         else -> return
     }
-    Spacer(Modifier.size(24.dp,21.dp).drawBehind {
+    val small = LocalForm.current.pocket
+    Spacer(Modifier.size(if (small) 18.dp else 24.dp, if (small) 16.dp else 21.dp).drawBehind {
         val d = size.width / 24
         val pen = Stroke(d * 1.65f)
         fun line(x: Int, y: Int, u: Int, v: Int) =

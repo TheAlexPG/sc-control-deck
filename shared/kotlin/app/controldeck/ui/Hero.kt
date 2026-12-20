@@ -9,6 +9,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.controldeck.model.QuantumPhase
@@ -32,10 +33,12 @@ internal fun Hero(ship: Flight, modifier: Modifier, threats: List<Threat>) {
     val levels = remember(ship, count) { ship.faces.take(count).map { it.level } }
     val hull = ship.hull
     val hasHull by hull.select { it != null }
+    val pocket = LocalForm.current.pocket
+    val side = if (count == 4 && !pocket) 78.dp else 0.dp
     Box(modifier, contentAlignment = Alignment.Center) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(
-            start = if (count == 4) 78.dp else 0.dp,
-            end = if (count == 4) 78.dp else 0.dp,
+            start = side,
+            end = side,
             top = if (count > 0) 36.dp else 0.dp,
             bottom = if (count > 1) 36.dp else 0.dp,
         ), contentAlignment = Alignment.Center) {
@@ -115,12 +118,13 @@ internal fun Hero(ship: Flight, modifier: Modifier, threats: List<Threat>) {
             val anchor = when (i) {
                 0 -> Alignment.TopCenter
                 1 -> Alignment.BottomCenter
-                2 -> Alignment.CenterStart
-                else -> Alignment.CenterEnd
+                2 -> if (pocket) Alignment.BottomStart else Alignment.CenterStart
+                else -> if (pocket) Alignment.BottomEnd else Alignment.CenterEnd
             }
             val label = if (count == 1) str.shield else str.shieldFace(i)
-            val face = Modifier.align(anchor)
-            FaceLabel(label, ship.faces[i], i < 2, if (clock == null) face else face.graphicsLayer {
+            val face = Modifier.align(anchor).then(
+                if (pocket) Modifier.fillMaxWidth(if (count == 4) .325f else .5f).height(31.dp) else Modifier)
+            FaceLabel(label, ship.faces[i], i < 2 || pocket, if (clock == null) face else face.graphicsLayer {
                 alpha = clock.power.ease(.41f,.49f)
             })
         }
@@ -148,7 +152,10 @@ private fun FaceLabel(label: String, face: Flight.Face, horizontal: Boolean, mod
     }
     val backing = modifier.background(lerp(c.panel, color, if (color == c.accent) .115f else .21f), s.silhouette(.5f))
     if (horizontal) {
-        Row(backing.size(180.dp, 35.dp), verticalAlignment = Alignment.CenterVertically,
+        if (LocalForm.current.pocket) Row(backing.padding(horizontal = 6.dp), Arrangement.spacedBy(3.dp), Alignment.CenterVertically) {
+            FitText(label, Modifier.weight(1f), 15.sp, c.ink, font = DeckFonts.SofiaSemiCondensed)
+            LiveText(percent, Modifier.weight(1.15f).fillMaxHeight(), color, 18.sp, align = TextAlign.End)
+        } else Row(backing.size(180.dp, 35.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center) {
             DeckText(label, size = 17.sp, color = c.ink, weight = FontWeight.SemiBold)
             LiveText(percent, Modifier.width(87.dp).fillMaxHeight(), color, 24.sp)

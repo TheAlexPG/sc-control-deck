@@ -5,6 +5,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.input.TextFieldState
@@ -24,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -40,10 +43,12 @@ internal val gutter = Arrangement.spacedBy(12.dp)
 @Composable
 internal fun Empty(text: String) {
     val s = LocalDeckStyle.current
-    Row(Modifier.fillMaxSize(),Arrangement.Center,Alignment.CenterVertically) {
+    if (LocalForm.current == Form.Wide) Row(Modifier.fillMaxSize(),Arrangement.Center,Alignment.CenterVertically) {
         Instrument(s,Modifier.size(256.dp))
         Spacer(Modifier.width(36.dp))
         DeckText(text, Modifier.width(490.dp), size = 22.sp, color = s.colors.inkDim, lines = 6)
+    } else BesideOrBelow({ Instrument(s,it) }) {
+        DeckText(text, size = if (LocalForm.current.pocket) 17.sp else 22.sp, color = s.colors.inkDim, lines = 8)
     }
 }
 
@@ -69,68 +74,123 @@ fun ActionsScreen(model: DeckViewModel) {
         } }
     }
     var chosen by rememberSaveable { mutableStateOf(categories.first()) }
-    val selected = chosen.takeIf { it in groups } ?: categories.first()
-    val commands = groups.getValue(selected)
-    Row(Modifier.fillMaxSize(), gutter) {
-        // Nine rows keep all eighteen categories visible, even when the command list scrolls.
-        Column(Modifier.width(310.dp).fillMaxHeight().verticalScroll(rememberScrollState()),
-            Arrangement.spacedBy(6.dp)) {
-            categories.chunked(2).forEach { pair ->
-                Row(Modifier.fillMaxWidth().height(57.dp), Arrangement.spacedBy(6.dp)) {
-                    pair.forEach { id ->
-                        val active = selected == id
-                        val shape = s.silhouette(.55f)
-                        Box(Modifier.weight(1f).fillMaxHeight().clip(shape)
-                            .surface(s, if (active) Surface.LitKey else Surface.Key)
-                            .clickable(role = Role.Tab) { chosen = id }.padding(horizontal = 6.dp),
-                            Alignment.Center) {
-                            FitText(ActionNames.category(id, str), max = 17.sp,
-                                color = if (active) c.onAccent else c.ink, lines = 2,
-                                font = DeckFonts.SofiaSemiCondensed, align = TextAlign.Center)
+    // Without a panel of their own, the pinned keys are one more category.
+    val pocket = LocalForm.current.pocket
+    val selected = chosen.takeIf { it in groups || pocket && it == PINNED } ?: categories.first()
+    val commands = if (selected == PINNED) pins else groups.getValue(selected)
+    val choose = { id: String -> chosen = id }
+    val title = "${if (selected == PINNED) str.pinned else ActionNames.category(selected, str)}   ·   ${commands.size}"
+    when (LocalForm.current) {
+        Form.Wide -> Row(Modifier.fillMaxSize(), gutter) {
+            // Nine rows keep all eighteen categories visible, even when the command list scrolls.
+            Column(Modifier.width(310.dp).fillMaxHeight().verticalScroll(rememberScrollState()),
+                Arrangement.spacedBy(6.dp)) { CategoryKeys(categories, selected, 2, 57.dp, choose) }
+            Commands(title, selected, commands, pins, 2, model, Modifier.weight(1f).fillMaxHeight())
+            Pins(pins, model, 1, Modifier.width(264.dp).fillMaxHeight())
+        }
+        Form.Tall -> Column(Modifier.fillMaxSize(), gutter) {
+            Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) { CategoryKeys(categories, selected, 5, 50.dp, choose) }
+            Commands(title, selected, commands, pins, 2, model, Modifier.fillMaxWidth().weight(1f))
+            Pins(pins, model, 2, Modifier.fillMaxWidth().height(286.dp))
+        }
+        Form.Phone -> Column(Modifier.fillMaxSize(), Arrangement.spacedBy(7.dp)) {
+            LazyRow(Modifier.fillMaxWidth().height(46.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(listOf(PINNED) + categories) { id ->
+                    CategoryKey(id, selected == id, Modifier.width(116.dp).fillMaxHeight(), choose)
+                }
+            }
+            Commands(title, selected, commands, pins, 1, model, Modifier.fillMaxWidth().weight(1f))
+        }
+        Form.Strip -> Row(Modifier.fillMaxSize(), Arrangement.spacedBy(7.dp)) {
+            Column(Modifier.width(150.dp).fillMaxHeight().verticalScroll(rememberScrollState()),
+                Arrangement.spacedBy(6.dp)) { CategoryKeys(listOf(PINNED) + categories, selected, 1, 46.dp, choose) }
+            Commands(title, selected, commands, pins, 2, model, Modifier.weight(1f).fillMaxHeight())
+        }
+    }
+}
+
+private const val PINNED = "pinned"
+
+@Composable
+private fun CategoryKeys(ids: List<String>, selected: String, columns: Int, height: Dp, choose: (String) -> Unit) {
+    ids.chunked(columns).forEach { row ->
+        Row(Modifier.fillMaxWidth().height(height), Arrangement.spacedBy(6.dp)) {
+            row.forEach { CategoryKey(it, selected == it, Modifier.weight(1f).fillMaxHeight(), choose) }
+            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+}
+
+@Composable
+private fun CategoryKey(id: String, active: Boolean, modifier: Modifier, choose: (String) -> Unit) {
+    val s = LocalDeckStyle.current
+    val str = LocalStrings.current
+    Box(modifier.clip(s.silhouette(.55f)).surface(s, if (active) Surface.LitKey else Surface.Key)
+        .clickable(role = Role.Tab) { choose(id) }.padding(horizontal = 6.dp), Alignment.Center) {
+        FitText(if (id == PINNED) "★ ${str.pinned}" else ActionNames.category(id, str),
+            max = if (LocalForm.current.pocket) 15.sp else 17.sp,
+            color = if (active) s.colors.onAccent else s.colors.ink, lines = 2,
+            font = DeckFonts.SofiaSemiCondensed, align = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun Commands(
+    title: String, selected: String, commands: List<DeckAction>, pins: List<DeckAction>, columns: Int,
+    model: DeckViewModel, modifier: Modifier,
+) {
+    val height = if (LocalForm.current.pocket) 64.dp else 94.dp
+    Panel(modifier, padding = 10.dp) {
+        Section(title)
+        Spacer(Modifier.height(10.dp))
+        key(selected) {
+            LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items((commands.size + columns - 1) / columns, key = { commands[it * columns].id }) { row ->
+                    Row(Modifier.fillMaxWidth().height(height), Arrangement.spacedBy(9.dp)) {
+                        for (i in row * columns until minOf(row * columns + columns, commands.size)) {
+                            val action = commands[i]
+                            ActionCard(action, pins.any { it.id == action.id }, model,
+                                Modifier.weight(1f).fillMaxHeight())
                         }
                     }
                 }
             }
         }
-        Panel(Modifier.weight(1f).fillMaxHeight(), padding = 10.dp) {
-            Section("${ActionNames.category(selected, str)}   ·   ${commands.size}")
-            Spacer(Modifier.height(10.dp))
-            key(selected) {
-                LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items((commands.size + 1) / 2, key = { commands[it * 2].id }) { row ->
-                        Row(Modifier.fillMaxWidth().height(94.dp), Arrangement.spacedBy(9.dp)) {
-                            for (i in row * 2 until minOf(row * 2 + 2, commands.size)) {
-                                val action = commands[i]
-                                ActionCard(action, pins.any { it.id == action.id }, model,
-                                    Modifier.weight(1f).fillMaxHeight())
+    }
+}
+
+/** Eight numbered places, filled from the top. */
+@Composable
+private fun Pins(pins: List<DeckAction>, model: DeckViewModel, columns: Int, modifier: Modifier) {
+    val str = LocalStrings.current
+    val s = LocalDeckStyle.current
+    val c = s.colors
+    Panel(modifier, "${str.pinned}   ${pins.size} / 8") {
+        FitText(str.pinHelp, if (columns == 1) Modifier.height(66.dp) else Modifier, max = 16.sp, color = c.inkDim,
+            font = DeckFonts.SofiaSemiCondensed, lines = 3)
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxSize(), Arrangement.spacedBy(8.dp)) {
+            repeat(columns) { column ->
+                Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.spacedBy(5.dp)) {
+                    repeat(8 / columns) { row ->
+                        val i = column * 8 / columns + row
+                        val action = pins.getOrNull(i)
+                        val slot = Modifier.fillMaxWidth().weight(1f)
+                        if (action == null) {
+                            Row(slot.background(c.ground.copy(.42f), s.silhouette(.4f)).padding(horizontal = 12.dp),
+                                gutter, Alignment.CenterVertically) {
+                                DeckText("${i+1}", color = c.inkDim)
+                                Spacer(Modifier.weight(1f).height(1.dp).background(c.edge.copy(.52f)))
                             }
+                            return@repeat
                         }
-                    }
-                }
-            }
-        }
-        Panel(Modifier.width(264.dp).fillMaxHeight(), "${str.pinned}   ${pins.size} / 8") {
-            FitText(str.pinHelp, Modifier.height(66.dp), max = 16.sp, color = c.inkDim,
-                font = DeckFonts.SofiaSemiCondensed, lines = 3)
-            Spacer(Modifier.height(10.dp))
-            Column(Modifier.fillMaxSize(), Arrangement.spacedBy(5.dp)) {
-                repeat(8) { i ->
-                    val action = pins.getOrNull(i)
-                    val slot = Modifier.fillMaxWidth().weight(1f)
-                    if (action == null) {
-                        Row(slot.background(c.ground.copy(.42f), s.silhouette(.4f)).padding(horizontal = 12.dp),
-                            gutter, Alignment.CenterVertically) {
-                            DeckText("${i+1}", color = c.inkDim)
-                            Spacer(Modifier.weight(1f).height(1.dp).background(c.edge.copy(.52f)))
+                        Row(slot.background(c.track.copy(.45f),s.silhouette(.4f))
+                            .clickable(onClickLabel = str.unpin) { model.togglePin(action.id) }.padding(horizontal = 12.dp),
+                            Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                            DeckText("${i+1}", color = c.accent, weight = FontWeight.Bold)
+                            FitText(ActionNames.label(action.id,str), Modifier.weight(1f), 17.sp, font = DeckFonts.SofiaSemiCondensed, lines = 2)
+                            DeckText("★",color = c.accent,size = 20.sp)
                         }
-                        return@repeat
-                    }
-                    Row(slot.background(c.track.copy(.45f),s.silhouette(.4f))
-                        .clickable(onClickLabel = str.unpin) { model.togglePin(action.id) }.padding(horizontal = 12.dp),
-                        Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                        DeckText("${i+1}", color = c.accent, weight = FontWeight.Bold)
-                        FitText(ActionNames.label(action.id,str), Modifier.weight(1f), 17.sp, font = DeckFonts.SofiaSemiCondensed, lines = 2)
-                        DeckText("★",color = c.accent,size = 20.sp)
                     }
                 }
             }
@@ -159,18 +219,24 @@ fun StyleScreen(model: DeckViewModel, choose: (DeckStyle) -> Unit) {
     val str = LocalStrings.current
     val settings by model.settings.collectAsStateWithLifecycle()
     val s = LocalDeckStyle.current
+    val form = LocalForm.current
     Column(Modifier.fillMaxSize(),gutter) {
-        Row(Modifier.height(58.dp), gutter, Alignment.CenterVertically) {
+        Row(Modifier.height(if (form.pocket) 48.dp else 58.dp), gutter, Alignment.CenterVertically) {
             DeckButton(str.followShip,{ model.setAutoStyle(!settings.autoStyle) },
-                Modifier.width(218.dp).fillMaxHeight(),on = settings.autoStyle)
-            DeckText(if (settings.autoStyle) str.followShipOn else str.followShipOff,
-                Modifier.weight(1f), size = 16.sp,color = s.colors.inkDim, lines = 2)
+                Modifier.width(if (form == Form.Phone) 132.dp else 218.dp).fillMaxHeight(),on = settings.autoStyle)
+            FitText(if (settings.autoStyle) str.followShipOn else str.followShipOff,
+                Modifier.weight(1f), max = 16.sp,color = s.colors.inkDim, weight = FontWeight.Medium, lines = 3)
         }
-        // Two complete shelves leave all makers one press away.
-        DeckStyles.all.chunked(7).forEach { shelf ->
-            Row(Modifier.weight(1f).fillMaxWidth(),Arrangement.spacedBy(9.dp)) {
-                shelf.forEach { style ->
-                    StyleCard(style,style == s,Modifier.weight(1f).fillMaxHeight()) { choose(style) }
+        // Complete shelves leave all makers one press away. A phone scrolls through them.
+        val columns = when (form) { Form.Wide -> 7; Form.Tall -> 4; Form.Phone -> 2; Form.Strip -> 5 }
+        val room = if (form.pocket) Modifier.weight(1f).verticalScroll(rememberScrollState()) else Modifier.weight(1f)
+        Column(room,gutter) {
+            DeckStyles.all.chunked(columns).forEach { shelf ->
+                Row((if (form.pocket) Modifier.height(196.dp) else Modifier.weight(1f)).fillMaxWidth(),Arrangement.spacedBy(9.dp)) {
+                    shelf.forEach { style ->
+                        StyleCard(style,style == s,Modifier.weight(1f).fillMaxHeight()) { choose(style) }
+                    }
+                    repeat(columns - shelf.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
@@ -212,72 +278,111 @@ fun LinkScreen(frame: State<DeckState>, model: DeckViewModel) {
         model.setPassphrase(draft.text.toString())
         model.retry()
     }
-    BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
-        val height = maxOf(maxHeight, 568.dp)
-        Row(Modifier.fillMaxSize(),gutter) {
-            Column(Modifier.weight(1.2f).verticalScroll(rememberScrollState()).height(height),gutter) {
-                Panel(Modifier.fillMaxWidth().weight(1f),str.connectTitle,padding = 20.dp) {
-                    (if (model.browser) str.browserSteps else str.connectSteps).forEachIndexed { i, t ->
-                        Row(Modifier.fillMaxWidth().weight(1f).padding(vertical = 4.dp),gutter,Alignment.CenterVertically) {
-                            Box(Modifier.size(40.dp).background(c.track,s.silhouette(.5f)),Alignment.Center) {
-                                DeckText("${i+1}",size = 21.sp,color = c.accent,weight = FontWeight.Bold)
-                            }
-                            DeckText(t,Modifier.weight(1f),size = 18.sp,lines = 4)
-                        }
+    val steps = @Composable { modifier: Modifier, fill: Boolean ->
+        Panel(modifier,str.connectTitle,padding = 20.dp) {
+            (if (model.browser) str.browserSteps else str.connectSteps).forEachIndexed { i, t ->
+                Row(Modifier.fillMaxWidth().then(if (fill) Modifier.weight(1f) else Modifier).padding(vertical = 4.dp),gutter,Alignment.CenterVertically) {
+                    Box(Modifier.size(40.dp).background(c.track,s.silhouette(.5f)),Alignment.Center) {
+                        DeckText("${i+1}",size = 21.sp,color = c.accent,weight = FontWeight.Bold)
                     }
-                }
-                Panel(Modifier.fillMaxWidth(),padding = 18.dp) {
-                    Row(Modifier.fillMaxWidth(),verticalAlignment = Alignment.CenterVertically) {
-                        FitText(str.connection,Modifier.weight(1f),19.sp,c.accent)
-                        Box(Modifier.width(196.dp)) { LinkBadge(link) }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    BasicSecureTextField(draft,
-                        Modifier.fillMaxWidth().height(58.dp).background(c.ground,s.silhouette(.5f))
-                            .border(1.dp,c.accent,s.silhouette(.5f)).padding(horizontal = 16.dp),
-                        textStyle = TextStyle(color = c.ink,fontSize = 20.sp,fontFamily = s.body),
-                        cursorBrush = SolidColor(c.accent),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password,autoCorrectEnabled = false,imeAction = ImeAction.Done),
-                        onKeyboardAction = { connect() },
-                        decorator = { field ->
-                            Box(Modifier.fillMaxSize(),Alignment.CenterStart) {
-                                if (draft.text.isEmpty()) DeckText(if (model.browser) str.accessKey else str.passphrase,size = 18.sp,color = c.inkDim)
-                                field()
-                            }
-                        })
-                    Spacer(Modifier.height(14.dp))
-                    Row(Modifier.height(64.dp),gutter) {
-                        DeckButton(str.connect,connect,
-                            Modifier.weight(1f).fillMaxHeight(),on = !settings.demo && link == LinkPhase.Live)
-                        DeckButton(str.demo,{ model.setDemo(true) },Modifier.weight(1f).fillMaxHeight(),on = settings.demo)
-                    }
+                    DeckText(t,Modifier.weight(1f),size = if (fill) 18.sp else 16.sp,lines = if (fill) 4 else 8)
                 }
             }
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).height(height),gutter) {
-                Panel(Modifier.fillMaxWidth(),str.language,18.dp) {
-                    Row(Modifier.height(58.dp),gutter) {
-                        Language.entries.forEach {
-                            DeckButton(it.label,{ model.setLanguage(it) },Modifier.weight(1f).fillMaxHeight(),on = settings.language == it)
-                        }
+        }
+    }
+    val connection = @Composable { modifier: Modifier ->
+        Panel(modifier,padding = 18.dp) {
+            Row(Modifier.fillMaxWidth(),verticalAlignment = Alignment.CenterVertically) {
+                FitText(str.connection,Modifier.weight(1f),19.sp,c.accent)
+                Box(Modifier.width(if (LocalForm.current.pocket) 150.dp else 196.dp)) { LinkBadge(link) }
+            }
+            Spacer(Modifier.height(10.dp))
+            BasicSecureTextField(draft,
+                Modifier.fillMaxWidth().height(58.dp).background(c.ground,s.silhouette(.5f))
+                    .border(1.dp,c.accent,s.silhouette(.5f)).padding(horizontal = 16.dp),
+                textStyle = TextStyle(color = c.ink,fontSize = 20.sp,fontFamily = s.body),
+                cursorBrush = SolidColor(c.accent),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password,autoCorrectEnabled = false,imeAction = ImeAction.Done),
+                onKeyboardAction = { connect() },
+                decorator = { field ->
+                    Box(Modifier.fillMaxSize(),Alignment.CenterStart) {
+                        if (draft.text.isEmpty()) DeckText(if (model.browser) str.accessKey else str.passphrase,size = 18.sp,color = c.inkDim)
+                        field()
                     }
-                    Spacer(Modifier.height(10.dp))
-                    KeySurface(Modifier.fillMaxWidth().height(52.dp), settings.effects,
-                        input = { source -> Modifier.toggleable(settings.effects, interactionSource = source,
-                            indication = null, role = Role.Switch, onValueChange = model::setEffects) }) { ink ->
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), gutter, Alignment.CenterVertically) {
-                            DeckText(str.effects, Modifier.weight(1f), size = 17.sp, color = ink)
-                            DeckText(if (settings.effects) str.on else str.off, color = ink, weight = FontWeight.Bold)
-                        }
-                    }
+                })
+            Spacer(Modifier.height(14.dp))
+            Row(Modifier.height(64.dp),gutter) {
+                DeckButton(str.connect,connect,
+                    Modifier.weight(1f).fillMaxHeight(),on = !settings.demo && link == LinkPhase.Live)
+                DeckButton(str.demo,{ model.setDemo(true) },Modifier.weight(1f).fillMaxHeight(),on = settings.demo)
+            }
+        }
+    }
+    val preferences = @Composable { modifier: Modifier ->
+        Panel(modifier,str.language,18.dp) {
+            Row(Modifier.height(58.dp),gutter) {
+                Language.entries.forEach {
+                    DeckButton(it.label,{ model.setLanguage(it) },Modifier.weight(1f).fillMaxHeight(),on = settings.language == it)
                 }
-                Panel(Modifier.fillMaxWidth().weight(1f),str.aboutTitle,20.dp) {
-                    Spacer(Modifier.weight(.6f))
-                    DeckText(str.aboutControl,size = 19.sp,lines = Int.MAX_VALUE)
-                    Spacer(Modifier.weight(1f))
-                    DeckText(if (model.browser) str.aboutBrowserData else str.aboutData,size = 19.sp,lines = Int.MAX_VALUE)
-                    Spacer(Modifier.weight(1f))
-                    DeckText(str.aboutUnofficial,Modifier.fillMaxWidth().background(c.track.copy(.46f),s.silhouette(.55f)).padding(15.dp),
-                        size = 16.sp,color = c.inkDim,lines = Int.MAX_VALUE)
+            }
+            Spacer(Modifier.height(10.dp))
+            KeySurface(Modifier.fillMaxWidth().height(52.dp), settings.effects,
+                input = { source -> Modifier.toggleable(settings.effects, interactionSource = source,
+                    indication = null, role = Role.Switch, onValueChange = model::setEffects) }) { ink ->
+                Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), gutter, Alignment.CenterVertically) {
+                    DeckText(str.effects, Modifier.weight(1f), size = 17.sp, color = ink)
+                    DeckText(if (settings.effects) str.on else str.off, color = ink, weight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+    val about = @Composable { modifier: Modifier, fill: Boolean ->
+        Panel(modifier,str.aboutTitle,20.dp) {
+            val size = if (fill) 19.sp else 16.sp
+            Spacer(if (fill) Modifier.weight(.6f) else Modifier)
+            DeckText(str.aboutControl,size = size,lines = Int.MAX_VALUE)
+            Spacer(if (fill) Modifier.weight(1f) else Modifier.height(14.dp))
+            DeckText(if (model.browser) str.aboutBrowserData else str.aboutData,size = size,lines = Int.MAX_VALUE)
+            Spacer(if (fill) Modifier.weight(1f) else Modifier.height(14.dp))
+            DeckText(str.aboutUnofficial,Modifier.fillMaxWidth().background(c.track.copy(.46f),s.silhouette(.55f)).padding(15.dp),
+                size = 16.sp,color = c.inkDim,lines = Int.MAX_VALUE)
+        }
+    }
+    val full = Modifier.fillMaxWidth()
+    BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
+        val room = maxHeight
+        when (LocalForm.current) {
+            Form.Wide -> Row(Modifier.fillMaxSize(),gutter) {
+                val height = maxOf(room, 568.dp)
+                Column(Modifier.weight(1.2f).verticalScroll(rememberScrollState()).height(height),gutter) {
+                    steps(full.weight(1f),true)
+                    connection(full)
+                }
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).height(height),gutter) {
+                    preferences(full)
+                    about(full.weight(1f),true)
+                }
+            }
+            Form.Tall -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).height(maxOf(room, 900.dp)),gutter) {
+                steps(full.weight(1f),true)
+                connection(full)
+                preferences(full)
+                about(full.weight(1.1f),true)
+            }
+            Form.Phone -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),gutter) {
+                connection(full)
+                steps(full,false)
+                preferences(full)
+                about(full,false)
+            }
+            Form.Strip -> Row(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),gutter) {
+                Column(Modifier.weight(1.1f),gutter) {
+                    connection(full)
+                    steps(full,false)
+                }
+                Column(Modifier.weight(1f),gutter) {
+                    preferences(full)
+                    about(full,false)
                 }
             }
         }

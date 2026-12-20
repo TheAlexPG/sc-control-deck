@@ -270,6 +270,9 @@ object EnglishStrings : Strings {
         "Paste the game's passphrase into Control Deck Link.",
         "Scan the QR code with this device. On an iPad, Share and Add to Home Screen open the deck full screen.",
     )
+    override val notLoaded = "Control Deck could not be loaded from the PC. Check that sharing is on, then reload the page."
+    override val allNominal = "All systems nominal"
+    override val quantumShort = "Quantum"
     override val accessKey = "Access key"
     override val aboutBrowserData = "Data travels inside your home network between the PC and this device and goes nowhere else. The connection is not encrypted. The game's passphrase stays on the PC."
     override val connect = "Connect"

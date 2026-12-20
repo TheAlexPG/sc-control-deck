@@ -168,6 +168,9 @@ interface Strings {
     val passphrase: String
     val browserSteps: List<String>
     val accessKey: String
+    val notLoaded: String
+    val allNominal: String
+    val quantumShort: String
     val aboutBrowserData: String
     val connect: String
     val demo: String
