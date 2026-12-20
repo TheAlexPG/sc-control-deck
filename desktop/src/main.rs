@@ -2,11 +2,18 @@
 //! Control Deck Link: keeps the tablet connected to the game while you play.
 
 mod adb;
+mod game;
+mod lan;
+mod net;
+mod sharing;
+mod store;
 
 use adb::{Adb, Device};
+use game::PORT;
 use serde::Serialize;
+use sharing::Sharing;
 use std::{
-    net::{Ipv4Addr, SocketAddr, TcpStream},
+    net::TcpStream,
     path::PathBuf,
     sync::Mutex,
     time::Duration,
@@ -18,17 +25,17 @@ use tauri::{
 };
 use tauri_plugin_autostart::ManagerExt;
 
-/// The port where the game serves telemetry, on this PC and, through the cable, on the tablet.
-const PORT: u16 = 2942;
 static APK: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/deck.apk"));
 const DECK_VERSION: &str = env!("DECK_VERSION");
 /// The size the page is designed for, as in tauri.conf.json.
 const WIDTH: f64 = 460.0;
-const HEIGHT: f64 = 680.0;
+const HEIGHT: f64 = 718.0;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Status {
+    /// False until the first look at the cable is over, which takes a few seconds.
+    checked: bool,
     adb: bool,
     devices: Vec<Device>,
     /// Serial of the tablet in use.
@@ -68,8 +75,7 @@ fn pick(devices: &[Device], chosen: Option<&str>, has_app: impl Fn(&str) -> bool
 }
 
 fn check(app: &AppHandle, shared: &Shared) -> Status {
-    let address = SocketAddr::from((Ipv4Addr::LOCALHOST, PORT));
-    let mut status = Status { game: TcpStream::connect_timeout(&address, Duration::from_millis(250)).is_ok(), ..Default::default() };
+    let mut status = Status { game: TcpStream::connect_timeout(&game::address(), Duration::from_millis(250)).is_ok(), checked: true, ..Default::default() };
     let Ok(adb) = find_adb(app) else { return status };
     status.adb = true;
     status.devices = adb.devices().unwrap_or_default();
@@ -90,12 +96,27 @@ fn refresh(app: &AppHandle) {
     if *last != now {
         *last = now.clone();
         drop(last);
-        if let Some(tray) = app.tray_by_id("main") {
-            let text = if now.linked && now.game { "linked to the game" } else if now.linked { "tablet linked" } else { "waiting for the tablet" };
-            let _ = tray.set_tooltip(Some(format!("Control Deck Link: {text}")));
-        }
+        update_tray(app);
         let _ = app.emit("status", now);
     }
+}
+
+fn update_tray(app: &AppHandle) {
+    let text = tray_text(&app.state::<Shared>().status.lock().unwrap(), app.state::<Sharing>().browsers());
+    if let Some(tray) = app.tray_by_id("main") {
+        let _ = tray.set_tooltip(Some(text));
+    }
+}
+
+/// `browsers` is None while sharing is off.
+fn tray_text(status: &Status, browsers: Option<usize>) -> String {
+    let usb = if status.linked && status.game { "linked to the game" } else if status.linked { "tablet linked" } else { "waiting for the tablet" };
+    let text = match browsers {
+        Some(n) if status.linked => format!("{usb}, shared on the network ({n} connected)"),
+        Some(n) => format!("shared on the network ({n} connected)"),
+        None => usb.into(),
+    };
+    format!("Control Deck Link: {text}")
 }
 
 #[derive(Serialize)]
@@ -104,6 +125,8 @@ struct About {
     version: &'static str,
     deck: &'static str,
     can_install: bool,
+    /// The web deck is inside, so browsers can be served.
+    web: bool,
     autostart: bool,
 }
 
@@ -113,6 +136,7 @@ fn about(app: AppHandle) -> About {
         version: env!("CARGO_PKG_VERSION"),
         deck: DECK_VERSION,
         can_install: !APK.is_empty(),
+        web: !lan::DECK.is_empty(),
         autostart: app.autolaunch().is_enabled().unwrap_or(false),
     }
 }
@@ -150,12 +174,15 @@ fn valid_passphrase(text: &str) -> bool {
     !text.is_empty() && text.len() <= 128 && text.bytes().all(|b| (0x20..0x7f).contains(&b))
 }
 
+/// The passphrase as the player typed it, checked.
+fn read_passphrase(text: &str) -> Result<String, String> {
+    let text = text.trim();
+    if valid_passphrase(text) { Ok(text.to_owned()) } else { Err("passphrase".into()) }
+}
+
 #[tauri::command]
 async fn send_passphrase(app: AppHandle, passphrase: String) -> Result<(), String> {
-    let passphrase = passphrase.trim().to_owned();
-    if !valid_passphrase(&passphrase) {
-        return Err("passphrase".into());
-    }
+    let passphrase = read_passphrase(&passphrase)?;
     on_tablet(app, move |adb, serial| adb.pair(&serial, &passphrase)).await
 }
 
@@ -208,9 +235,12 @@ fn main() {
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
         .manage(Shared::default())
         .invoke_handler(tauri::generate_handler![
-            about, status, install_deck, open_deck, send_passphrase, download_adb, choose_tablet, set_autostart, fit_window
+            about, status, install_deck, open_deck, send_passphrase, download_adb, choose_tablet, set_autostart, fit_window,
+            sharing::sharing, sharing::start_sharing, sharing::stop_sharing, sharing::save_passphrase, sharing::new_key,
+            sharing::choose_address, sharing::share_at_start
         ])
         .setup(|app| {
+            app.manage(Sharing::new(app.handle()));
             let open = MenuItem::with_id(app, "open", "Open Control Deck Link", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
             TrayIconBuilder::with_id("main")
@@ -232,9 +262,11 @@ fn main() {
             if !std::env::args().any(|a| a == "--hidden") {
                 show(app.handle());
             }
+            sharing::start_if_wanted(app.handle());
             let handle = app.handle().clone();
             std::thread::spawn(move || loop {
                 refresh(&handle);
+                sharing::publish(&handle);
                 std::thread::sleep(Duration::from_secs(2));
             });
             Ok(())
@@ -276,11 +308,22 @@ mod tests {
 
     #[test]
     fn the_window_grows_with_enlarged_text_but_never_shrinks() {
-        assert_eq!(fitted(1.0), tauri::LogicalSize::new(460.0, 680.0));
-        assert_eq!(fitted(1.5), tauri::LogicalSize::new(690.0, 1020.0));
+        assert_eq!(fitted(1.0), tauri::LogicalSize::new(460.0, 718.0));
+        assert_eq!(fitted(1.5), tauri::LogicalSize::new(690.0, 1077.0));
         assert_eq!(fitted(0.4), fitted(1.0));
         assert_eq!(fitted(f64::NAN), fitted(1.0));
         assert_eq!(fitted(9.0), fitted(2.25));
+    }
+
+    #[test]
+    fn the_tray_says_when_the_deck_is_shared() {
+        let mut status = Status { game: true, ..Default::default() };
+        assert_eq!(tray_text(&status, None), "Control Deck Link: waiting for the tablet");
+        assert_eq!(tray_text(&status, Some(2)), "Control Deck Link: shared on the network (2 connected)");
+        status.linked = true;
+        assert_eq!(tray_text(&status, Some(0)), "Control Deck Link: linked to the game, shared on the network (0 connected)");
+        // Windows cuts longer tooltips.
+        assert!(tray_text(&status, Some(6)).len() < 128);
     }
 
     #[test]

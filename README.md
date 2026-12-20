@@ -32,6 +32,8 @@ Board a Drake and it turns to rusted steel. Board an Origin and it is porcelain.
 
 ![Alarms, quantum travel, systems and the style showroom](docs/images/screens.jpg)
 
+![The deck on an upright tablet and on two phones](docs/images/anywhere.jpg)
+
 ## See it move
 
 Recorded on a Xiaomi Pad 5 during a simulated flight.
@@ -70,21 +72,20 @@ From then on just plug in the tablet. The program waits in the tray and restores
 
 Nothing to install on the device. It has to be on the same network as the PC.
 
-1. In the program choose **Browser**, paste the passphrase and press **Start**. Windows asks once about the firewall: allow private networks.
+1. In the program choose **Browser**, paste the passphrase and press **Start**. Windows asks once about the firewall: allow it for the kind of network your PC is on. Many homes are set to *public* there.
 2. Scan the QR code with the device's camera.
 3. On an iPad or iPhone, **Share > Add to Home Screen** opens the deck full screen from then on.
 
 Sharing is off until you start it. The QR code carries an access key, and **New key** locks out every device that has the old one. The connection inside your network is not encrypted, so share only on a network you trust.
 
-<img src="docs/images/link.jpg" width="380" align="right" alt="Control Deck Link, the Windows program">
+<img src="docs/images/link.jpg" width="700" alt="Control Deck Link with the cable and the browser side">
 
 **Good to know**
 
+- If a device cannot open the page, check that it is on the same network and that the Windows firewall allows Control Deck Link on it.
 - Windows may warn about an unknown publisher, because the program has no paid signing certificate. The source is here and you can build it yourself.
 - On Xiaomi tablets also turn on **Install via USB** in the developer options.
 - The program uses Google's `adb`. If you do not have it, it offers to download it from Google.
-
-<br clear="right">
 
 ## Your data
 

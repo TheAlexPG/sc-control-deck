@@ -5,12 +5,17 @@ const { listen } = window.__TAURI__.event;
 
 const $ = (id) => document.getElementById(id);
 let language = localStorage.getItem("language") === "uk" ? "uk" : "en";
+/** Which of the two ways to connect is open: usb or lan. */
+let way = localStorage.getItem("way") === "lan" ? "lan" : "usb";
 let status = null;
-let about = { version: "", deck: "", canInstall: false, autostart: false };
+let sharing = null;
+let about = { version: "", deck: "", canInstall: false, web: false, autostart: false };
 /** The job in progress, or null. */
 let busy = null;
 /** Keep message keys so a language change also translates progress and errors. */
 let note = null;
+/** The address was just copied. */
+let copied = false;
 
 const t = (key, values = {}) => fill(texts[language][key], values);
 const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, name) => values[name] ?? "");
@@ -41,6 +46,7 @@ export function steps(s, a) {
     },
     { id: "game", done: s.game, text: s.game ? t("gameOk") : t("gameOff") },
   ];
+  if (!s.checked) return list.map((x) => ({ ...x, done: false, text: "", state: "later" }));
   const current = list.findIndex((x) => !x.done);
   return list.map((x, i) => ({ ...x, state: x.done ? "done" : i === current ? "now" : "later" }));
 }
@@ -85,19 +91,29 @@ function render() {
   document.documentElement.lang = language;
   document.querySelector(".languages").setAttribute("aria-label", t("language"));
   document.querySelectorAll("[data-text]").forEach((e) => (e.textContent = t(e.dataset.text)));
+  document.querySelectorAll("[data-label]").forEach((e) => {
+    e.title = t(e.dataset.label);
+    e.setAttribute("aria-label", e.title);
+  });
+  document.querySelector(".ways").setAttribute("aria-label", t("way"));
   $("passphrase").placeholder = t("passHint");
   document.querySelectorAll("[data-language]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.language === language)));
+  document.querySelectorAll("[data-way]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.way === way)));
+  $("usb").hidden = way !== "usb";
+  $("lan").hidden = way !== "lan";
   $("autostart").checked = about.autostart;
   $("version").textContent = about.version;
-  if (!status) return;
+  if (!status || !sharing) return;
+  renderSharing();
 
   const list = steps(status, about);
   const current = list.findIndex((x) => x.state === "now");
-  const all = current === -1;
-  const progress = all ? "" : t("current", { n: current + 1 });
+  const all = status.checked && current === -1;
+  const progress = all || !status.checked ? "" : t("current", { n: current + 1 });
   document.body.dataset.state = all ? "ready" : "waiting";
+  document.body.classList.toggle("live", Boolean(all || sharing?.running));
   $("progress").textContent = progress;
-  $("summary").textContent = t(all ? "ready" : "waiting");
+  $("summary").textContent = t(!status.checked ? "checking" : all ? "ready" : "waiting");
   for (const [i, step] of list.entries()) {
     const box = $(`step-${step.id}`);
     const station = $(`station-${step.id}`);
@@ -113,7 +129,7 @@ function render() {
 
   const linked = list[1].done;
   $("pair").hidden = !linked || !list[2].done;
-  $("download").hidden = status.adb;
+  $("download").hidden = status.adb || !status.checked;
   $("install").hidden = !linked || !about.canInstall || list[2].done;
   $("install").textContent = t(status.installed ? "update" : "install");
   $("open").hidden = !linked || !status.installed;
@@ -131,6 +147,51 @@ function render() {
     e.dataset.bad = String(Boolean(mine?.bad));
     e.dataset.busy = String(Boolean(mine && busy));
   });
+}
+
+function renderSharing() {
+  const { running, url, qr, addresses, address, game, saved } = sharing;
+  $("lan").dataset.on = String(running);
+  $("lan-off").hidden = $("lan-off-text").hidden = running;
+  $("lan-on").hidden = $("place").hidden = !running;
+
+  // An SVG has no hidden property, only the attribute.
+  $("qr").toggleAttribute("hidden", !qr);
+  $("scan").hidden = !qr;
+  if (qr) {
+    // Four empty modules around the code help cameras to find it.
+    $("qr").setAttribute("viewBox", `-4 -4 ${qr.size + 8} ${qr.size + 8}`);
+    $("qr").setAttribute("aria-label", t("scan"));
+    $("qr").firstElementChild.setAttribute("d", qr.path);
+  }
+  $("url").textContent = url ?? t("noAddress");
+  // Break the line in front of the key.
+  if (url) $("url").replaceChildren(url.split("#")[0], document.createElement("wbr"), `#${url.split("#")[1]}`);
+  $("copy").hidden = !url;
+  $("copy").querySelector("span").textContent = t(copied ? "copied" : "copy");
+  $("browsers").querySelector("span").textContent = t("connected", { n: sharing.browsers });
+  // Without a browser nobody has tried the passphrase yet, only whether the game is there.
+  $("lan-game").querySelector("span").textContent = game ? texts[language].gameStates[game] : t(status.game ? "gameOk" : "telemetryOff");
+  $("lan-game").dataset.good = String(game ? game === "live" : status.game);
+
+  $("address-row").hidden = addresses.length < 2;
+  $("address").replaceChildren(...addresses.map((a) => new Option(`${a.ip} · ${a.name}`, a.ip)));
+  $("address").value = address ?? "";
+
+  // While sharing, the passphrase matters again only when the game refuses it.
+  const refused = game === "wrong-passphrase" || game === "no-passphrase";
+  $("share").hidden = running && !refused;
+  document.querySelector(".hints").hidden = running && refused;
+  // A connected device has proved that the network and the firewall are fine.
+  document.querySelectorAll(".hints .first").forEach((e) => (e.hidden = sharing.browsers > 0));
+  $("lan-pass-help").hidden = saved;
+  $("lan-passphrase").placeholder = t(saved ? "passSaved" : "passHint");
+  $("lan-passphrase").readOnly = busy === "share";
+  $("start").textContent = t(running ? "save" : "start");
+  $("new-key").title = t("newKeyHelp");
+  for (const id of ["start", "stop", "new-key", "address"]) $(id).disabled = Boolean(busy);
+  $("no-deck").hidden = about.web;
+  $("at-start").checked = sharing.atStart;
 }
 
 async function job(name, step, run, during, after) {
@@ -160,6 +221,31 @@ $("pair").onsubmit = async (event) => {
   const sent = await job("send", "pass", () => invoke("send_passphrase", { passphrase: $("passphrase").value }), "working", "passSent");
   if (sent) $("passphrase").value = "";
 };
+$("share").onsubmit = async (event) => {
+  event.preventDefault();
+  const passphrase = $("lan-passphrase").value;
+  const done = await job("share", "lan", () => (sharing.running
+    ? invoke("save_passphrase", { passphrase }) : invoke("start_sharing", { passphrase })), "working", passphrase ? "passStored" : "");
+  if (done) $("lan-passphrase").value = "";
+  else $("lan-passphrase").focus();
+};
+$("stop").onclick = () => job("stop", "lan", () => invoke("stop_sharing"), "working");
+$("new-key").onclick = () => job("new-key", "lan", () => invoke("new_key"), "working", "newKeyDone");
+$("address").onchange = (event) => {
+  // Read now: starting the job draws the list again.
+  const ip = event.target.value;
+  job("address", "lan", () => invoke("choose_address", { ip }), "working");
+};
+$("copy").onclick = async () => {
+  await navigator.clipboard.writeText(sharing.url);
+  copied = true;
+  render();
+  setTimeout(() => {
+    copied = false;
+    render();
+  }, 2000);
+};
+$("at-start").onchange = (event) => invoke("share_at_start", { on: event.target.checked }).catch(render);
 $("autostart").onchange = async (event) => {
   const on = event.target.checked;
   try {
@@ -177,6 +263,21 @@ document.querySelectorAll("[data-language]").forEach((button) => {
   };
 });
 
+document.querySelectorAll("[data-way]").forEach((button) => {
+  button.onclick = () => {
+    way = button.dataset.way;
+    localStorage.setItem("way", way);
+    render();
+  };
+});
+
+// The bar replaces the Windows title bar. Closing only hides the window, the link stays in the tray.
+const frame = window.__TAURI__.window.getCurrentWindow();
+$("minimize").addEventListener("click", () => frame.minimize());
+$("close").addEventListener("click", () => frame.close());
+addEventListener("focus", () => document.body.classList.remove("behind"));
+addEventListener("blur", () => document.body.classList.add("behind"));
+
 // The page is laid out for 460 pixels. With enlarged Windows text it gets fewer, so ask for a larger window.
 if (innerWidth < 455) await invoke("fit_window", { scale: 460 / innerWidth }).catch(() => {});
 
@@ -188,6 +289,13 @@ await listen("status", (event) => {
   status = event.payload;
   render();
 });
+await listen("sharing", (event) => {
+  sharing = event.payload;
+  // It was saved, but that is no news any more when the game refuses it.
+  if (!busy && note?.key === "passStored" && sharing.game === "wrong-passphrase") note = null;
+  render();
+});
 about = await invoke("about");
 status = await invoke("status");
+sharing = await invoke("sharing");
 render();

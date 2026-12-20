@@ -21,8 +21,10 @@
 }
 
 * { box-sizing: border-box; margin: 0; }
-[hidden], .note:empty, .keys:not(:has(> :not([hidden]))) { display: none; }
+[hidden] { display: none !important; }
+.note:empty, .keys:not(:has(> :not([hidden]))) { display: none; }
 .parts { position: absolute; width: 0; height: 0; }
+.way { display: contents; }
 
 body {
   height: 100vh;
@@ -55,7 +57,102 @@ header {
   background: linear-gradient(#18293a, #0e1b29);
   box-shadow: inset 0 1px #304459;
 }
-h1 { font: 620 22px/28px var(--face); letter-spacing: -.5px; }
+/* A machined rail in place of the Windows title bar. The ribs say where to grab it. */
+.bar {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 38px;
+  padding: 0 7px 0 12px;
+  background:
+    repeating-linear-gradient(90deg, #ffffff05 0 1px, transparent 1px 3px),
+    linear-gradient(#2c4256, #16263650 45%, #0a1521);
+  box-shadow: inset 0 1px #6d8aa1, inset 0 -1px #050c14;
+  user-select: none;
+}
+/* Only the bar itself and its keys answer the mouse, so it can be grabbed anywhere. */
+.bar > :not(button) { pointer-events: none; }
+.bar::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--lamp) 0 46px, #405a6e 46px 64px, transparent 64px);
+  pointer-events: none;
+}
+.bar { --lamp: var(--amber); }
+.live .bar { --lamp: var(--ice); }
+.mark { width: 20px; height: 20px; flex: none; fill: #0b1b2b; }
+.mark path:first-child { fill: #10283b; stroke: #48c9f4; stroke-width: 52; }
+.mark g path { fill: #6ce3ff; }
+.mark g path + path { fill: #eefaff; }
+h1 {
+  font: 600 14px/18px var(--face);
+  letter-spacing: .3px;
+  color: #e4f3ff;
+  white-space: nowrap;
+}
+.grip {
+  flex: 1;
+  height: 12px;
+  margin: 0 8px 0 5px;
+  background: repeating-linear-gradient(115deg, #6f8ea64d 0 2px, #02080f80 2px 3px, transparent 3px 8px);
+  mask: linear-gradient(90deg, transparent, #000 18% 82%, transparent);
+}
+.bar button {
+  width: 34px;
+  min-height: 25px;
+  padding: 0;
+  color: #c9dcea;
+  background: linear-gradient(#263b4d, #142433);
+  border: 1px solid #47627a;
+  border-radius: 0;
+  box-shadow: none;
+  clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+}
+.bar button + button { margin-left: -3px; }
+.bar button svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.bar button:hover { color: #04131c; background: linear-gradient(#b5f0ff, #62cbea); border-color: #c4f4ff; }
+.bar #close:hover { color: #fff; background: linear-gradient(#ff8673, #c93a2c); border-color: #ffb3a6; }
+.bar button:active { filter: brightness(.8); }
+.bar button:focus-visible { outline: 0; border-color: #fff2ad; color: #fff2ad; }
+/* Another window is in front. */
+.behind .bar { filter: saturate(.35) brightness(.8); }
+.ways {
+  display: flex;
+  align-self: stretch;
+  margin-left: calc(var(--inset) * -1);
+}
+.ways button {
+  gap: 9px;
+  padding: 0 13px 0 var(--inset);
+  color: var(--soft);
+  background: none;
+  border: 0;
+  border-right: 1px solid #304459;
+  border-radius: 0;
+  box-shadow: none;
+  text-align: left;
+}
+.ways button + button { padding-left: 13px; }
+.ways .icon { width: 22px; height: 22px; }
+.ways :is(b, small) { display: block; white-space: nowrap; }
+.ways b { font: 600 15px/19px var(--face); letter-spacing: -.2px; }
+.ways small {
+  font-size: 12px;
+  line-height: 15px;
+  font-weight: 500;
+  color: var(--quiet);
+}
+.ways [aria-pressed="true"] {
+  color: #e4faff;
+  background: linear-gradient(#21405a55, #21405a);
+  box-shadow: inset 0 -3px var(--ice);
+}
+.ways [aria-pressed="true"] .icon { color: var(--ice); }
+.ways [aria-pressed="true"] small { color: #c3dcec; }
 .languages {
   display: flex;
   padding: 2px;
@@ -66,7 +163,7 @@ h1 { font: 620 22px/28px var(--face); letter-spacing: -.5px; }
 .languages button {
   padding: 0 9px;
   min-height: 27px;
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--soft);
   background: none;
   box-shadow: none;
@@ -197,7 +294,7 @@ h1 { font: 620 22px/28px var(--face); letter-spacing: -.5px; }
 #progress { color: var(--amber); font-weight: 650; }
 #progress:empty { display: none; }
 body[data-state="waiting"] .readout .icon { display: none; }
-body[data-state="ready"] .readout {
+body[data-state="ready"] #usb .readout {
   color: var(--ice);
   font: 550 17px/22px var(--face);
 }
@@ -308,7 +405,11 @@ h2 { font-size: 15px; line-height: 20px; font-weight: 600; }
 }
 .pair h2 { font-size: 16px; }
 .pair h2 .icon { color: var(--ice); width: 20px; height: 20px; }
-#pass-help { color: #ccdae6; margin-block: 5px 11px; line-height: 18px; }
+#pass-help, #lan-pass-help {
+  color: #ccdae6;
+  margin-block: 5px 11px;
+  line-height: 18px;
+}
 
 button, select, input {
   font: inherit;
@@ -337,7 +438,7 @@ select { max-width: 100%; background-color: #172a3d; }
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-#passphrase {
+#passphrase, #lan-passphrase {
   flex: 1;
   min-width: 0;
   height: 37px;
@@ -346,18 +447,19 @@ select { max-width: 100%; background-color: #172a3d; }
   background: #070f19;
   box-shadow: inset 0 2px 4px #0006;
 }
-#passphrase::placeholder { color: var(--quiet); }
-#send, #install, #download {
+:is(#passphrase, #lan-passphrase)::placeholder { color: var(--quiet); }
+#send, #install, #download, #start {
   color: #081927;
   background: linear-gradient(#a0ebff, #60cdf5);
   border-color: #adf1ff;
   box-shadow: inset 0 -2px #248caf, 0 2px 4px #0005;
   font-weight: 700;
 }
-#send { height: 37px; flex: none; }
+#send, #start { height: 37px; flex: none; }
 :is(button, select):enabled:hover { filter: brightness(1.18); }
 .languages button:hover { background-color: #213950; }
 button:enabled:active { transform: translateY(1px); }
+.ways button:enabled:active { transform: none; }
 :is(button, select):disabled { cursor: wait; filter: grayscale(.8) brightness(.8); }
 :focus-visible { outline: 2px solid #fff2ad; outline-offset: 2px; }
 
@@ -399,7 +501,7 @@ footer {
 }
 .settings { height: 26px; }
 label { color: #e2edf6; font-weight: 500; }
-#autostart {
+.switch {
   appearance: none;
   width: 34px;
   height: 19px;
@@ -407,7 +509,7 @@ label { color: #e2edf6; font-weight: 500; }
   background: #1c3043;
   padding: 3px;
 }
-#autostart::before {
+.switch::before {
   content: "";
   display: block;
   width: 11px;
@@ -415,8 +517,8 @@ label { color: #e2edf6; font-weight: 500; }
   border-radius: 50%;
   background: #c4d6e3;
 }
-#autostart:checked { background: var(--ice); border-color: var(--ice); }
-#autostart:checked::before { transform: translateX(15px); background: #0c283a; }
+.switch:checked { background: var(--ice); border-color: var(--ice); }
+.switch:checked::before { transform: translateX(15px); background: #0c283a; }
 #version { color: var(--quiet); font: 500 12px/16px var(--face); }
 #version:not(:empty)::before { content: "v"; }
 .tray { margin: 6px 0 9px; font-size: 13.5px; line-height: 18px; }
@@ -424,8 +526,8 @@ label { color: #e2edf6; font-weight: 500; }
 [data-text="unofficial"] { font-size: 12.5px; line-height: 16px; color: var(--quiet); }
 
 /* The game instructions and form can coexist, even with a three-line device error. */
-body:has(#step-game[data-state="now"]) main { padding-block: 7px 9px; }
-body:has(#step-game[data-state="now"]):has(.note:not(:empty)) {
+body:has(#usb:not([hidden]) #step-game[data-state="now"]) main { padding-block: 7px 9px; }
+body:has(#usb:not([hidden]) #step-game[data-state="now"]):has(#usb .note:not(:empty)) {
   & header { height: 49px; }
   & main { padding-block: 5px 8px; }
   & .step:not([data-state="now"]) { min-height: 32px; padding-block: 2px; }
@@ -433,12 +535,96 @@ body:has(#step-game[data-state="now"]):has(.note:not(:empty)) {
   & #pass-help { margin-block: 3px 7px; }
   & footer { padding-block: 7px 9px; }
 }
+
+/* Sharing with browsers: the same panel first shows the way, then the code to scan. */
+#lan .line { grid-template-columns: repeat(3, 1fr); margin: 0 36px; }
+#lan[data-on="true"] .instrument {
+  flex: none;
+  max-height: none;
+  container-type: normal;
+}
+.share {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 14px var(--inset);
+}
+#qr {
+  flex: none;
+  width: 190px;
+  height: 190px;
+  border-radius: 6px;
+  background: #f2fbff;
+  box-shadow: 0 0 0 1px #7de3ff66, 0 0 22px #33bfff40;
+}
+#qr path { fill: #07121d; }
+.facts {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 9px;
+}
+.facts h2 { font: 600 17px/21px var(--face); }
+.facts p {
+  display: flex;
+  gap: 8px;
+  color: #dbe8f2;
+  line-height: 18px;
+}
+.facts .keys { flex-wrap: wrap; margin-top: 4px; }
+#browsers .icon, [data-good="true"] .icon { color: var(--ice); }
+.facts [data-good="false"] { color: var(--amber); }
+#place { margin-bottom: 6px; }
+#url {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 9px;
+  color: white;
+  background: #070f19;
+  border: 1px solid #39566d;
+  border-radius: 5px;
+  font-size: 13px;
+  line-height: 17px;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+#copy { align-self: stretch; flex: none; }
+#address-row { margin-top: 8px; }
+#address { flex: 1; min-height: 30px; font-size: 13px; }
+#share { margin-top: 0; }
+#share .keys { margin-top: 10px; }
+#lan main > .note { flex: none; margin-top: 8px; }
+.hints {
+  margin: 10px 0 6px;
+  font-size: 13.5px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 5px;
+  color: var(--soft);
+  line-height: 18px;
+}
+.hints li { padding-left: 18px; position: relative; }
+.hints li::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 6px;
+  width: 6px;
+  height: 6px;
+  border: solid #5f88a3;
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
+}
+#no-deck { color: var(--amber); }
+.at-start { margin-top: auto; padding-top: 4px; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; }
   .wire::after { display: none; }
 }
 @media (forced-colors: active) {
-  #autostart { appearance: auto; }
-  #autostart::before { display: none; }
+  .switch { appearance: auto; }
+  .switch::before { display: none; }
   .languages [aria-pressed="true"] { border-color: Highlight; }
 }

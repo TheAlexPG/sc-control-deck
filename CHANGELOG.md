@@ -5,6 +5,7 @@
 - The deck runs in a browser: Control Deck Link can share it with an iPad, a phone or another computer on the home network. Off until you turn it on, protected by an access key, and the game's passphrase stays on the PC
 - The deck works upright, with the tabs next to the thumbs, and has its own arrangements for phones
 - The size follows the screen, from a phone to a large monitor
+- Control Deck Link has its own title bar, and no longer says for a moment that adb is missing when it starts
 
 ## 0.2.0
 

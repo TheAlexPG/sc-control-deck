@@ -23,7 +23,17 @@ test("each text is in its own language and keeps its blanks", () => {
 test("every text the page asks for exists", () => {
   const html = readFileSync(new URL("../frontend/index.html", import.meta.url), "utf8");
   const js = readFileSync(new URL("../frontend/app.js", import.meta.url), "utf8");
-  const asked = [...html.matchAll(/data-text="(\w+)"/g), ...js.matchAll(/\bt\("(\w+)"/g)].map((m) => m[1]);
+  const asked = [...html.matchAll(/data-(?:text|label)="(\w+)"/g), ...js.matchAll(/\bt\("(\w+)"/g), ...js.matchAll(/\? "(\w+)" : "(\w+)"\)/g)].flatMap((m) => m.slice(1));
   assert.ok(asked.length > 20);
   for (const key of asked) assert.ok(en.has(key), `missing text ${key}`);
+});
+
+test("every state of the game and every error from the program has a text", () => {
+  const rust = (name) => readFileSync(new URL(`../src/${name}.rs`, import.meta.url), "utf8");
+  const states = [...rust("lan").matchAll(/tell\("([\w-]+)"\)/g)].map((m) => m[1]);
+  assert.equal(new Set(states).size, 5);
+  for (const state of states) assert.ok(en.has(`gameStates.${state}`), `missing state ${state}`);
+  const errors = [...(rust("main") + rust("sharing")).matchAll(/Err\("([\w-]+)"\.into\(\)\)|map_err\(\|_\| "(\w+)"\)/g)].map((m) => m[1] ?? m[2]);
+  assert.deepEqual([...new Set(errors)].sort(), ["no-passphrase", "passphrase", "port"]);
+  for (const error of errors) assert.ok(en.has(`errors.${error}`), `missing error ${error}`);
 });
