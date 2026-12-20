@@ -162,7 +162,9 @@ pub fn publish(app: &AppHandle) {
 }
 
 pub fn start_if_wanted(app: &AppHandle) {
-    if app.state::<Sharing>().saved.lock().unwrap().at_start {
+    // After an update sharing goes on as it was.
+    let resume = std::env::args().any(|a| a == crate::update::SHARE);
+    if resume || app.state::<Sharing>().saved.lock().unwrap().at_start {
         let app = app.clone();
         tauri::async_runtime::spawn(async move {
             let _ = app.state::<Sharing>().start().await;

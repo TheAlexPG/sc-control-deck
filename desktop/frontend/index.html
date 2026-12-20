@@ -47,6 +47,7 @@
         </g>
       </svg>
       <h1 data-text="title"></h1>
+      <button id="version" data-label="updatesCheck"></button>
       <span class="grip"></span>
       <button id="minimize" data-label="minimize">
         <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1.500 9h9" /></svg>
@@ -54,6 +55,12 @@
       <button id="close" data-label="close">
         <svg viewBox="0 0 12 12" aria-hidden="true"><path d="m2 2 8 8m0-8-8 8" /></svg>
       </button>
+    </div>
+
+    <div id="update" hidden>
+      <p role="status"></p>
+      <button id="news" data-text="updateNews"></button>
+      <button id="update-now" data-text="updateNow"></button>
     </div>
 
     <header>
@@ -275,7 +282,7 @@
     <footer>
       <div class="settings">
         <label><input id="autostart" type="checkbox" class="switch" /> <span data-text="autostart"></span></label>
-        <span id="version"></span>
+        <label data-label="updatesHelp"><input id="updates" type="checkbox" class="switch" /> <span data-text="updates"></span></label>
       </div>
       <p class="tray">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12v7h18v-7m-14-2 5-5 5 5" /></svg>

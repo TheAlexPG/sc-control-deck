@@ -7,11 +7,13 @@ mod lan;
 mod net;
 mod sharing;
 mod store;
+mod update;
 
 use adb::{Adb, Device};
 use game::PORT;
 use serde::Serialize;
 use sharing::Sharing;
+use update::Updates;
 use std::{
     net::TcpStream,
     path::PathBuf,
@@ -102,21 +104,23 @@ fn refresh(app: &AppHandle) {
 }
 
 fn update_tray(app: &AppHandle) {
-    let text = tray_text(&app.state::<Shared>().status.lock().unwrap(), app.state::<Sharing>().browsers());
+    let newer = app.state::<Updates>().version();
+    let text = tray_text(&app.state::<Shared>().status.lock().unwrap(), app.state::<Sharing>().browsers(), newer.as_deref());
     if let Some(tray) = app.tray_by_id("main") {
         let _ = tray.set_tooltip(Some(text));
     }
 }
 
-/// `browsers` is None while sharing is off.
-fn tray_text(status: &Status, browsers: Option<usize>) -> String {
+/// `browsers` is None while sharing is off. `newer` is a version that can be installed.
+fn tray_text(status: &Status, browsers: Option<usize>, newer: Option<&str>) -> String {
     let usb = if status.linked && status.game { "linked to the game" } else if status.linked { "tablet linked" } else { "waiting for the tablet" };
     let text = match browsers {
         Some(n) if status.linked => format!("{usb}, shared on the network ({n} connected)"),
         Some(n) => format!("shared on the network ({n} connected)"),
         None => usb.into(),
     };
-    format!("Control Deck Link: {text}")
+    let newer = newer.map(|v| format!(", version {v} is out")).unwrap_or_default();
+    format!("Control Deck Link: {text}{newer}")
 }
 
 #[derive(Serialize)]
@@ -128,7 +132,11 @@ struct About {
     /// The web deck is inside, so browsers can be served.
     web: bool,
     autostart: bool,
+    /// An older version has just replaced itself with this one.
+    updated: bool,
 }
+
+struct Updated(bool);
 
 #[tauri::command]
 fn about(app: AppHandle) -> About {
@@ -138,6 +146,7 @@ fn about(app: AppHandle) -> About {
         can_install: !APK.is_empty(),
         web: !lan::DECK.is_empty(),
         autostart: app.autolaunch().is_enabled().unwrap_or(false),
+        updated: app.state::<Updated>().0,
     }
 }
 
@@ -230,14 +239,18 @@ fn show(app: &AppHandle) {
 }
 
 fn main() {
+    // Before anything else: only one Control Deck Link may run, and an older one may still be leaving.
+    let updated = update::take_over();
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
         .manage(Shared::default())
+        .manage(Updates::default())
+        .manage(Updated(updated))
         .invoke_handler(tauri::generate_handler![
             about, status, install_deck, open_deck, send_passphrase, download_adb, choose_tablet, set_autostart, fit_window,
             sharing::sharing, sharing::start_sharing, sharing::stop_sharing, sharing::save_passphrase, sharing::new_key,
-            sharing::choose_address, sharing::share_at_start
+            sharing::choose_address, sharing::share_at_start, update::check_update, update::install_update, update::open_news
         ])
         .setup(|app| {
             app.manage(Sharing::new(app.handle()));
@@ -318,12 +331,13 @@ mod tests {
     #[test]
     fn the_tray_says_when_the_deck_is_shared() {
         let mut status = Status { game: true, ..Default::default() };
-        assert_eq!(tray_text(&status, None), "Control Deck Link: waiting for the tablet");
-        assert_eq!(tray_text(&status, Some(2)), "Control Deck Link: shared on the network (2 connected)");
+        assert_eq!(tray_text(&status, None, None), "Control Deck Link: waiting for the tablet");
+        assert_eq!(tray_text(&status, Some(2), None), "Control Deck Link: shared on the network (2 connected)");
         status.linked = true;
-        assert_eq!(tray_text(&status, Some(0)), "Control Deck Link: linked to the game, shared on the network (0 connected)");
+        assert_eq!(tray_text(&status, Some(0), None), "Control Deck Link: linked to the game, shared on the network (0 connected)");
         // Windows cuts longer tooltips.
-        assert!(tray_text(&status, Some(6)).len() < 128);
+        let longest = tray_text(&status, Some(6), Some("10.10.10"));
+        assert!(longest.ends_with(", version 10.10.10 is out") && longest.len() < 128, "{longest}");
     }
 
     #[test]

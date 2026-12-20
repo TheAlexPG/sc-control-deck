@@ -94,6 +94,19 @@ h1 {
   color: #e4f3ff;
   white-space: nowrap;
 }
+.bar #version {
+  width: auto;
+  gap: 0;
+  min-height: 20px;
+  padding: 0 4px;
+  color: var(--quiet);
+  background: none;
+  border: 0;
+  clip-path: none;
+  font: 500 12px/16px var(--face);
+}
+#version:not(:empty)::before { content: "v"; }
+.bar #version:hover { color: var(--ice); background: none; text-decoration: underline; }
 .grip {
   flex: 1;
   height: 12px;
@@ -112,12 +125,28 @@ h1 {
   box-shadow: none;
   clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
 }
-.bar button + button { margin-left: -3px; }
+#minimize + button { margin-left: -3px; }
 .bar button svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
 .bar button:hover { color: #04131c; background: linear-gradient(#b5f0ff, #62cbea); border-color: #c4f4ff; }
 .bar #close:hover { color: #fff; background: linear-gradient(#ff8673, #c93a2c); border-color: #ffb3a6; }
 .bar button:active { filter: brightness(.8); }
 .bar button:focus-visible { outline: 0; border-color: #fff2ad; color: #fff2ad; }
+/* News about a newer version, between the bar and the tabs. */
+#update {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 4px 8px 4px var(--inset);
+  color: #e4faff;
+  background: linear-gradient(90deg, #14536b, #123448);
+  border-bottom: 1px solid #3f8aa6;
+}
+#update[data-bad="true"] { color: #ffe1c2; background: linear-gradient(90deg, #5a3a1c, #33261b); border-color: #8d6437; }
+#update p { flex: 1; font-size: 13.5px; line-height: 17px; font-weight: 600; }
+#update button { min-height: 28px; padding: 0 10px; font-size: 13px; }
+#update #update-now { color: #04131c; background: linear-gradient(#a9ecff, #5fcbea); border-color: #c4f4ff; }
 /* Another window is in front. */
 .behind .bar { filter: saturate(.35) brightness(.8); }
 .ways {
@@ -519,8 +548,6 @@ label { color: #e2edf6; font-weight: 500; }
 }
 .switch:checked { background: var(--ice); border-color: var(--ice); }
 .switch:checked::before { transform: translateX(15px); background: #0c283a; }
-#version { color: var(--quiet); font: 500 12px/16px var(--face); }
-#version:not(:empty)::before { content: "v"; }
 .tray { margin: 6px 0 9px; font-size: 13.5px; line-height: 18px; }
 .tray .icon { width: 16px; height: 16px; }
 [data-text="unofficial"] { font-size: 12.5px; line-height: 16px; color: var(--quiet); }

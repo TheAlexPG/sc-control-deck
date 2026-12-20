@@ -42,6 +42,17 @@ key the page opens the demo flight. Try 1180 x 820, 820 x 1180, 390 x 844 and 84
 - **Readable first.** `StylesTest` checks the contrast of every style. Status is shown by a shape or a word as well as a colour.
 - **Cheap frames.** Telemetry arrives 20 times a second. Static art is rendered once; only live marks redraw.
 
+## Making a release
+
+Only for the maintainer. Raise the version in `app/build.gradle.kts` and `desktop/Cargo.toml`, build the app, the page and the program in that order, then run
+
+```powershell
+.\tools\release.ps1 -Key <the signing key>
+```
+
+and attach everything in `build\release` to a GitHub release with the tag `v<version>`, marked as the latest. Programs that are already out look at `update.txt` there. If it is missing or not signed with the key in `desktop/src/update.rs`,
+nobody is offered the update. In a fork, put your own key and address into that file.
+
 ## Adding a manufacturer
 
 Add a style in `Styles.kt`, the class prefix and name in `StyleMatch.kt`, and a demo ship in `DemoFlight.kt`. The tests tell you what is missing.

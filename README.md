@@ -80,6 +80,11 @@ Sharing is off until you start it. The QR code carries an access key, and **New 
 
 <img src="docs/images/link.jpg" width="700" alt="Control Deck Link with the cable and the browser side">
 
+### Updates
+
+When a newer version is out, Control Deck Link shows it under the title bar. Press **Update**, and it downloads the new program, checks that it was signed by this project, and restarts. The tablet app is inside, so the program then offers
+to update the tablet too. A browser gets the new deck when you reload the page. Nothing is installed without your press.
+
 **Good to know**
 
 - If a device cannot open the page, check that it is on the same network and that the Windows firewall allows Control Deck Link on it.
@@ -90,8 +95,10 @@ Sharing is off until you start it. The QR code carries an access key, and **New 
 ## Your data
 
 The deck talks to the game through the official [Star Citizen Telemetry API](https://developers.robertsspaceindustries.com/sc/sdk/5.0.0/telemetry/). With a tablet on the cable, everything stays
-between your PC and that tablet. In a browser it travels through your home network, only after you turn sharing on, only to devices with the access key, and only to addresses inside the network. Nothing is sent anywhere else, there are no
+between your PC and that tablet. In a browser it travels through your home network, only after you turn sharing on, only to devices with the access key, and only to addresses inside the network. No game data is sent anywhere else, there are no
 accounts and no analytics, and the page loads nothing from the internet.
+
+Once a day, and when it starts, the program asks GitHub for the number of the newest version. It sends nothing about you or the game. Switch off **Look for updates** to stop that.
 
 The tablet app stores the passphrase and your settings. Uninstalling it deletes both. For the browser the passphrase stays on the PC, encrypted for your Windows account. The browser stores the access key and your settings.
 

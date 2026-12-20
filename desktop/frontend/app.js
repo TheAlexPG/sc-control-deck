@@ -14,6 +14,10 @@ let about = { version: "", deck: "", canInstall: false, web: false, autostart: f
 let busy = null;
 /** Keep message keys so a language change also translates progress and errors. */
 let note = null;
+/** What the strip under the title bar says about a newer version, or null. Holds a message key. */
+let news = null;
+/** The version that can be installed, or null. */
+let newer = null;
 /** The address was just copied. */
 let copied = false;
 
@@ -103,6 +107,15 @@ function render() {
   $("lan").hidden = way !== "lan";
   $("autostart").checked = about.autostart;
   $("version").textContent = about.version;
+  $("updates").checked = updatesOn();
+  const shown = news ?? (newer ? { key: "updateOut" } : null);
+  $("update").hidden = !shown;
+  if (shown) {
+    $("update").dataset.bad = String(Boolean(shown.code));
+    $("update").querySelector("p").textContent = shown.code ? explain(shown.code) : t(shown.key, { v: newer ?? about.version });
+  }
+  for (const id of ["news", "update-now"]) $(id).hidden = !newer || shown?.key === "updating";
+  $("update-now").disabled = Boolean(busy);
   if (!status || !sharing) return;
   renderSharing();
 
@@ -271,6 +284,43 @@ document.querySelectorAll("[data-way]").forEach((button) => {
   };
 });
 
+const updatesOn = () => localStorage.getItem("updates") !== "false";
+/** Asks GitHub for a newer version. Only the player who asked is told when there is none or no answer. */
+async function lookForUpdate(asked) {
+  if (busy === "update") return;
+  if (asked) say({ key: "updateLooking" });
+  try {
+    newer = await invoke("check_update");
+    if (asked) say(newer ? null : { key: "updateNone" }, 4000);
+    else render();
+  } catch (code) {
+    if (asked) say({ code: String(code) }, 8000);
+  }
+}
+/** Shows a message in the strip, for a while if it is only news. */
+function say(message, forHowLong) {
+  news = message;
+  render();
+  if (message && forHowLong) setTimeout(() => news === message && say(null), forHowLong);
+}
+$("version").onclick = () => lookForUpdate(true);
+$("news").onclick = () => invoke("open_news").catch(() => {});
+$("update-now").onclick = async () => {
+  if (busy) return;
+  busy = "update";
+  say({ key: "updating" });
+  try {
+    await invoke("install_update");
+  } catch (code) {
+    busy = null;
+    say({ code: String(code) }, 12000);
+  }
+};
+$("updates").onchange = (event) => {
+  localStorage.setItem("updates", event.target.checked);
+  if (event.target.checked) lookForUpdate(true);
+};
+
 // The bar replaces the Windows title bar. Closing only hides the window, the link stays in the tray.
 const frame = window.__TAURI__.window.getCurrentWindow();
 $("minimize").addEventListener("click", () => frame.minimize());
@@ -299,3 +349,6 @@ about = await invoke("about");
 status = await invoke("status");
 sharing = await invoke("sharing");
 render();
+if (about.updated) say({ key: "updated" }, 8000);
+if (updatesOn()) lookForUpdate(false);
+setInterval(() => updatesOn() && lookForUpdate(false), 24 * 3600 * 1000);

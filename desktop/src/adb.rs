@@ -98,19 +98,23 @@ impl Adb {
 /// Downloads Google's platform-tools with the curl and tar that ship with Windows.
 pub fn download(own: &Path) -> Result<(), String> {
     fs::create_dir_all(own).map_err(|e| e.to_string())?;
-    let system = PathBuf::from(env::var_os("SystemRoot").unwrap_or("C:\\Windows".into())).join("System32");
     let zip = own.join("platform-tools.zip");
     run(
-        Command::new(system.join("curl.exe")).args(["-fsSL", "--proto", "=https", "-o"]).arg(&zip).arg(PLATFORM_TOOLS),
+        Command::new(system("curl.exe")).args(["-fsSL", "--proto", "=https", "-o"]).arg(&zip).arg(PLATFORM_TOOLS),
         Duration::from_secs(180),
     )?;
-    let unpacked = run(Command::new(system.join("tar.exe")).arg("-xf").arg(&zip).arg("-C").arg(own), Duration::from_secs(60));
+    let unpacked = run(Command::new(system("tar.exe")).arg("-xf").arg(&zip).arg("-C").arg(own), Duration::from_secs(60));
     let _ = fs::remove_file(&zip);
     unpacked.map(drop)
 }
 
+/// One of the tools that come with Windows.
+pub fn system(tool: &str) -> PathBuf {
+    PathBuf::from(env::var_os("SystemRoot").unwrap_or("C:\\Windows".into())).join("System32").join(tool)
+}
+
 /// Runs to the end or kills the process, so a stuck cable cannot hang the program.
-fn run(command: &mut Command, limit: Duration) -> Result<String, String> {
+pub fn run(command: &mut Command, limit: Duration) -> Result<String, String> {
     let mut child = command
         .creation_flags(NO_WINDOW)
         .stdin(Stdio::null())
