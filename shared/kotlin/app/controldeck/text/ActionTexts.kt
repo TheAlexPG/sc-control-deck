@@ -26,7 +26,7 @@ internal object ActionTexts {
         "spaceship_mining" to ("Mining" uk "Видобуток" ru "Добыча"),
         "spaceship_movement" to ("Flight" uk "Політ" ru "Полёт"),
         "spaceship_power" to ("Power" uk "Живлення" ru "Питание"),
-        "spaceship_quantum" to ("Quantum drive" uk "Квантовий привід" ru "Квантовый привод"),
+        "spaceship_quantum" to ("Quantum drive" uk "Квантовий привід" ru "Квантовый двигатель"),
         "spaceship_radar" to ("Radar" uk "Радар" ru "Радар"),
         "spaceship_salvage" to ("Salvage" uk "Утилізація" ru "Утилизация"),
         "spaceship_scanning" to ("Scanning" uk "Сканування" ru "Сканирование"),
