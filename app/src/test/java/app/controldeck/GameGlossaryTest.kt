@@ -19,6 +19,7 @@ class GameGlossaryTest {
         item_NameQDrive = Quantum Drive
         item_NameShield = Shield Generator
         item_NameShieldA = SHIELD GENERATOR
+        item_TypeShield = Shield Generator
         item_NamePower = Power Plant
         item_NameHull = Hull
         item_NameCannon = Panther
@@ -36,6 +37,7 @@ class GameGlossaryTest {
         item_NameQDrive = Квантовый двигатель
         item_NameShield = Генератор щита
         item_NameShieldA = ГЕНЕРАТОР ЩИТА
+        item_TypeShield = ГЕНЕРАТОРЫ ЩИТА
         item_NamePower = Энергоустановка
         item_NameHull = Корпус
         item_NameCannon = Panther
