@@ -98,21 +98,31 @@ class GameGlossary private constructor(private val dictionary: Map<String, Strin
 
             val out = HashMap<String, String>()
             for ((from, variants) in groups) {
+                // Singular labels are usually title case; type tables are
+                // often ALL CAPS and plural ("Quantum Drive" -> "КВАНТОВЫЕ ДВИГАТЕЛИ").
+                // When natural mixed-case translations exist, ignore the shouting
+                // variants; only genuinely different normal meanings are ambiguous.
+                val sourceShouting = from.filter { it.isLetter() }.let { it.isNotEmpty() && it.all(Char::isUpperCase) }
+                val natural = if (sourceShouting) variants else variants.filterValues { raw -> raw.keys.any { !isShouting(it) } }
+                val pool = natural.ifEmpty { variants }
                 // Same English word has different meanings in different game contexts.
-                if (variants.size != 1) continue
-                val raw = variants.values.first()
+                if (pool.size != 1) continue
+                val raw = pool.values.first()
                 out[from] = choose(raw)
             }
             return GameGlossary(out)
+        }
+
+        private fun isShouting(text: String): Boolean {
+            val letters = text.filter { it.isLetter() }
+            return letters.isNotEmpty() && letters.all(Char::isUpperCase)
         }
 
         /** Prefer the normal mixed-case wording over an all-caps HUD variant. */
         private fun choose(raw: Map<String, Int>): String {
             return raw.entries.maxWithOrNull(
                 compareBy<Map.Entry<String, Int>> { entry ->
-                    val s = entry.key
-                    val letters = s.filter { it.isLetter() }
-                    if (letters.isNotEmpty() && letters.all { it.isUpperCase() }) 0 else 1
+                    if (isShouting(entry.key)) 0 else 1
                 }.thenBy { it.value }
                     .thenBy { if (it.key.firstOrNull()?.isUpperCase() == true) 1 else 0 }
                     .thenByDescending { it.key.length }
