@@ -74,7 +74,7 @@ test("the visible switch offers every language", () => {
 });
 
 test("the choice is saved and restored, with English as the fallback", () => {
-  assert.match(js, /chooseLanguage\(localStorage\.getItem\("language"\), Object\.keys\(texts\)\)/);
+  assert.match(js, /chooseLanguage\(localStorage\.getItem\("language"\) \|\| navigator\.language, Object\.keys\(texts\)\)/);
   assert.match(js, /localStorage\.setItem\("language", language\)/);
   const supported = languages;
   assert.equal(chooseLanguage("ru", supported), "ru");
