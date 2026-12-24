@@ -1,10 +1,11 @@
 import { texts } from "./texts.js";
+import { chooseLanguage } from "./language.js";
 
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
 
 const $ = (id) => document.getElementById(id);
-let language = localStorage.getItem("language") === "uk" ? "uk" : "en";
+let language = chooseLanguage(localStorage.getItem("language"), Object.keys(texts));
 /** Which of the two ways to connect is open: usb or lan. */
 let way = localStorage.getItem("way") === "lan" ? "lan" : "usb";
 let status = null;

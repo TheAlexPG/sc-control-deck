@@ -8,17 +8,22 @@ import kotlin.math.roundToLong
 /** English is the default. The player changes it on the Link screen, whatever the tablet's own language is. */
 enum class Language(val tag: String, val label: String, val strings: Strings) {
     English("en", "English", EnglishStrings),
-    Ukrainian("uk", "Українська", UkrainianStrings);
+    Ukrainian("uk", "Українська", UkrainianStrings),
+    Russian("ru", "Русский", RussianStrings);
 
     companion object {
-        fun of(tag: String?) = entries.firstOrNull { it.tag == tag } ?: English
+        /** Accepts a plain tag or a locale with a region, such as ru-RU or uk_UA. Anything else falls back to English. */
+        fun of(tag: String?): Language {
+            val code = tag?.trim()?.lowercase()?.substringBefore('-')?.substringBefore('_')
+            return entries.firstOrNull { it.tag == code } ?: English
+        }
     }
 }
 
 val LocalStrings = staticCompositionLocalOf<Strings> { EnglishStrings }
 
 /**
- * Every word the app itself puts on screen. A new member must be added to both languages or the
+ * Every word the app itself puts on screen. A new member must be added to every language or the
  * build fails. Names that come from the game (ships, places, weapons, contracts) are shown as received.
  */
 interface Strings {
@@ -153,8 +158,20 @@ interface Strings {
     val unpin: String
     fun press(result: PressResult): String
 
-    fun action(id: String): String? = ActionTexts.actions[id]?.let { if (tag == "uk") it.uk else it.en }
-    fun category(id: String): String? = ActionTexts.categories[id]?.let { if (tag == "uk") it.uk else it.en }
+    fun action(id: String): String? = ActionTexts.actions[id]?.let {
+        when (tag) {
+            "uk" -> it.uk
+            "ru" -> it.ru
+            else -> it.en
+        }
+    }
+    fun category(id: String): String? = ActionTexts.categories[id]?.let {
+        when (tag) {
+            "uk" -> it.uk
+            "ru" -> it.ru
+            else -> it.en
+        }
+    }
     val otherActions: String
 
     // Style
@@ -196,7 +213,7 @@ interface Strings {
         if (!value.isFinite()) return value.toString()
         val tenths = (abs(value.toDouble()) * 10).roundToLong()
         val sign = if (value < 0 && tenths != 0L) "-" else ""
-        val separator = if (tag == "uk") ',' else '.'
+        val separator = if (tag == "uk" || tag == "ru") ',' else '.'
         return "$sign${tenths / 10}$separator${tenths % 10}"
     }
     fun grouped(value: Long): String {
@@ -204,7 +221,11 @@ interface Strings {
         val digits = value.toString()
         val start = if (value < 0) 1 else 0
         if (digits.length - start <= 3) return digits
-        val separator = if (tag == "uk") '\u2009' else ','
+        val separator = when (tag) {
+            "uk" -> '\u2009'
+            "ru" -> '\u00A0'
+            else -> ','
+        }
         return buildString {
             for (i in digits.indices) {
                 if (i > start && (digits.length - i) % 3 == 0) append(separator)

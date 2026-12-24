@@ -11,7 +11,7 @@ Never post your telemetry passphrase.
 | `shared/.../telemetry` | Frame mapping, tracking of threats, jumps and boarding, the demo flight |
 | `shared/.../model` | What the screens can show |
 | `shared/.../style`, `shared/.../ui` | The look: fourteen makers, instruments, screens, effects. Start with `docs/design/direction.md`. `Form.kt` holds the four arrangements for tablets and phones |
-| `shared/.../text` | Every word on the deck, in both languages |
+| `shared/.../text` | Every word on the deck, in English, Ukrainian and Russian |
 | `app` | What only Android has: the window, the link over USB, the fonts |
 | `web` | What only a browser has: the page, the link through Control Deck Link |
 | `proto` | RSI's telemetry messages as Kotlin classes |
@@ -38,7 +38,7 @@ key the page opens the demo flight. Try 1180 x 820, 820 x 1180, 390 x 844 and 84
 - **The player presses, the game acts.** Nothing may send an action by itself. This is RSI's rule and not up for discussion.
 - **Never invent data.** A value the game does not report is not drawn. No guessed maximum speed, no fake attitude indicator.
 - **No logos and no game art**, also not redrawn.
-- **Both languages.** New words go into `Strings`, `EnglishStrings` and `UkrainianStrings`. Tests catch text written into a screen.
+- **Every language.** New words go into `Strings`, `EnglishStrings`, `UkrainianStrings` and `RussianStrings`; game actions also take `ru` in `ActionTexts.kt`, and the Link window takes all three in `desktop/frontend/texts.js`. Tests catch missing or blank texts, lost placeholders and text written into a screen. See [docs/LOCALIZATION.md](docs/LOCALIZATION.md).
 - **Readable first.** `StylesTest` checks the contrast of every style. Status is shown by a shape or a word as well as a colour.
 - **Cheap frames.** Telemetry arrives 20 times a second. Static art is rendered once; only live marks redraw.
 

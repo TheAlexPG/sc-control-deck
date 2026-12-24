@@ -72,7 +72,8 @@ pub static DECK: &[File] = include!(concat!(env!("OUT_DIR"), "/deck.rs"));
 
 const NO_DECK: &str = "<!doctype html><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>Control Deck</title>\
     <p>This copy of Control Deck Link was built without the web deck.</p>\
-    <p lang=\"uk\">Цю копію Control Deck Link зібрано без вебверсії панелі.</p>";
+    <p lang=\"uk\">Цю копію Control Deck Link зібрано без вебверсії панелі.</p>\
+    <p lang=\"ru\">Эта версия Control Deck Link собрана без веб-панели.</p>";
 
 /// What all browsers share.
 pub struct Hub {
