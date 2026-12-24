@@ -65,7 +65,15 @@ fun rememberLineType(font: FontFamily, weight: FontWeight, color: Color, align: 
 
 class Preferences(private val prefs: SharedPreferences) : Store {
     // Version 0.2.0 and older stored switches as booleans.
-    override fun read(key: String): String? = prefs.all[key]?.toString()
+    override fun read(key: String): String? {
+        val saved = prefs.all[key]?.toString()
+        if (saved != null || key != "language") return saved
+        // First launch on Android: follow the tablet's UI language instead of
+        // always starting in English. An explicit EN/UK/RU choice is stored as
+        // "language" and always wins. Unknown system languages still fall back
+        // to English in Language.of().
+        return java.util.Locale.getDefault().toLanguageTag()
+    }
     override fun write(values: Map<String, String>) = prefs.edit { values.forEach { (key, value) -> putString(key, value) } }
 }
 

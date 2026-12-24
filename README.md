@@ -29,7 +29,7 @@ Board a Drake and it turns to rusted steel. Board an Origin and it is porcelain.
 - **A boarding moment.** Take the pilot seat and the cockpit assembles around you, each maker in its own way.
 - **On foot too.** Vitals, surroundings, location, balance and the tracked contract.
 - **Any screen.** An app for Android tablets, or a page in the browser of an iPad, a phone or another computer. Upright or on its side.
-- **English and Ukrainian**, and a demo flight to look around without the game.
+- **English, Ukrainian and Russian**, and a demo flight to look around without the game.
 
 ![Alarms, quantum travel, systems and the style showroom](docs/images/screens.jpg)
 
@@ -52,6 +52,10 @@ Recorded on a Xiaomi Pad 5 during a simulated flight.
 ![Hits from several sides followed by a missile warning](docs/images/alarm.gif)
 
 To turn the motion off, switch off **Display effects** on the Link screen.
+
+### Languages
+
+The deck and Control Deck Link speak English, Ukrainian and Russian. Pick a language on the deck's Link screen or with the `EN` / `УКР` / `РУС` switch in the Link window; the choice is saved and applied at once. English is the default for an unknown or missing choice. See [docs/LOCALIZATION.md](docs/LOCALIZATION.md) for where the strings live, how to add a language or a text, checks, and the proposal for generated Star Citizen style `locales/<lang>.ini` files.
 
 ## Get started
 

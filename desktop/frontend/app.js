@@ -1,10 +1,13 @@
 import { texts } from "./texts.js";
+import { chooseLanguage } from "./language.js";
 
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
 
 const $ = (id) => document.getElementById(id);
-let language = localStorage.getItem("language") === "uk" ? "uk" : "en";
+  // First run: follow the Windows/WebView UI language when it has a deck translation.
+  // A saved explicit choice (EN/УКР/РУС) always wins; unsupported system languages fall back to English.
+  let language = chooseLanguage(localStorage.getItem("language") || navigator.language, Object.keys(texts));
 /** Which of the two ways to connect is open: usb or lan. */
 let way = localStorage.getItem("way") === "lan" ? "lan" : "usb";
 let status = null;

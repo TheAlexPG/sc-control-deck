@@ -3,6 +3,7 @@
 
 mod adb;
 mod game;
+mod gameini;
 mod lan;
 mod net;
 mod sharing;
@@ -18,7 +19,7 @@ use std::{
     net::TcpStream,
     path::PathBuf,
     sync::Mutex,
-    time::Duration,
+    time::{Duration, Instant},
 };
 use tauri::{
     menu::{Menu, MenuItem},
@@ -53,6 +54,8 @@ struct Status {
 struct Shared {
     status: Mutex<Status>,
     chosen: Mutex<Option<String>>,
+    glossary_checked: Mutex<Option<Instant>>,
+    glossary_sent: Mutex<Option<String>>,
 }
 
 fn own_folder(app: &AppHandle) -> PathBuf {
@@ -99,7 +102,43 @@ fn refresh(app: &AppHandle) {
         *last = now.clone();
         drop(last);
         update_tray(app);
-        let _ = app.emit("status", now);
+        let _ = app.emit("status", now.clone());
+    }
+    auto_glossary(app, &now);
+}
+
+/// If the game's localization folder has a file in the tablet's UI language,
+/// copy the English reference and that translation over USB. If none matches,
+/// the tablet's Link screen offers the system file picker instead.
+fn auto_glossary(app: &AppHandle, status: &Status) {
+    let Some(serial) = status.tablet.as_deref() else { return };
+    if status.installed.is_none() {
+        return;
+    }
+    let shared = app.state::<Shared>();
+    {
+        let mut checked = shared.glossary_checked.lock().unwrap();
+        if checked.is_some_and(|at| at.elapsed() < Duration::from_secs(15)) {
+            return;
+        }
+        *checked = Some(Instant::now());
+    }
+    let Ok(adb) = find_adb(app) else { return };
+    let Some(locale) = adb.locale(serial) else { return };
+    let Some(found) = gameini::find(&locale) else { return };
+    let signature = format!(
+        "{}|{}|{}|{}",
+        serial,
+        found.english.display(),
+        found.localized.display(),
+        std::fs::metadata(&found.localized).ok().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0),
+    );
+    if shared.glossary_sent.lock().unwrap().as_deref() == Some(signature.as_str()) {
+        return;
+    }
+    if adb.push_glossary(serial, &found.english, &found.localized).is_ok() {
+        *shared.glossary_sent.lock().unwrap() = Some(signature);
+        let _ = adb.open_app(serial);
     }
 }
 

@@ -3,6 +3,7 @@
 ## Not released yet
 
 - The demo flight shows a jump speed that matches its distance and arrival time
+- Russian is available in the deck, the browser page and the Link window, with a saved language switch and complete dictionaries for all game actions
 
 ## 0.3.0
 

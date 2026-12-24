@@ -10,6 +10,7 @@ import app.controldeck.telemetry.GameService
 import app.controldeck.telemetry.SeatWatch
 import app.controldeck.telemetry.ThreatTracker
 import app.controldeck.text.Language
+import app.controldeck.text.GameGlossary
 import app.controldeck.ui.ActionNames
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -20,6 +21,9 @@ import kotlinx.coroutines.launch
 data class Settings(val passphrase: String, val demo: Boolean, val autoStyle: Boolean, val styleId: String, val pins: List<String>?, val language: Language, val effects: Boolean = true)
 
 data class PressNote(val actionId: String, val result: PressResult)
+
+/** What the optional game-localization import currently has loaded. */
+data class GlossaryStatus(val fileName: String = "", val terms: Int = 0, val needsEnglish: Boolean = false)
 
 /** Where the settings are kept: the app's preferences on the tablet, localStorage in the browser. */
 interface Store {
@@ -46,9 +50,14 @@ class DeckViewModel(private val store: Store, game: GameService, val browser: Bo
     private val reconnect = MutableStateFlow(0)
     val actions = MutableStateFlow<List<DeckAction>>(emptyList())
     val note = MutableStateFlow<PressNote?>(null)
+    private val glossary = MutableStateFlow(GameGlossary.Empty)
+    val glossaryStatus = MutableStateFlow(GlossaryStatus())
+    /** Android installs these callbacks; the browser deck has no local game files. */
+    var chooseGlossary: (() -> Unit)? = null
+    var forgetGlossary: (() -> Unit)? = null
     private var noteJob: Job? = null
 
-    val state: StateFlow<DeckState> = combine(settings.map { it.demo to it.passphrase }.distinctUntilChanged(), reconnect) { s, _ -> s }
+    private val rawStates: Flow<DeckState> = combine(settings.map { it.demo to it.passphrase }.distinctUntilChanged(), reconnect) { s, _ -> s }
         .flatMapLatest { (demo, passphrase) ->
             actions.value = if (demo) DemoFlight.actions else emptyList()
             val threats = ThreatTracker()
@@ -56,6 +65,7 @@ class DeckViewModel(private val store: Store, game: GameService, val browser: Bo
             states.map { it.copy(threats = threats.next(it.ship.takeIf { _ -> it.link == LinkPhase.Live || demo }, uptime())) }
         }
         .onEach(::onState)
+    val state: StateFlow<DeckState> = combine(rawStates, glossary) { s, g -> g.localize(s) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(2_000), DeckState())
 
     val pins: StateFlow<List<DeckAction>> = combine(actions, settings) { list, s ->
@@ -116,6 +126,24 @@ class DeckViewModel(private val store: Store, game: GameService, val browser: Bo
     fun setDemo(on: Boolean) = update { copy(demo = on) }
     fun setPassphrase(value: String) = update { copy(passphrase = value.trim(), demo = false) }
     fun retry() = reconnect.update { it + 1 }
+
+    /** Android calls this after parsing english/global.ini plus a localized global.ini. */
+    fun setGlossary(value: GameGlossary, label: String) {
+        glossary.value = value
+        glossaryStatus.value = GlossaryStatus(label, value.size)
+    }
+
+    /** A localized file was chosen, but the English reference is still missing. */
+    fun glossaryNeedsEnglish(label: String) {
+        glossary.value = GameGlossary.Empty
+        glossaryStatus.value = GlossaryStatus(label, 0, needsEnglish = true)
+    }
+
+    fun forgetLanguage() {
+        glossary.value = GameGlossary.Empty
+        glossaryStatus.value = GlossaryStatus()
+        forgetGlossary?.invoke()
+    }
 
     fun togglePin(id: String) {
         val now = pins.value.map { it.id }

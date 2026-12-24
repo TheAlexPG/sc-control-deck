@@ -13,6 +13,9 @@ pub const PACKAGE: &str = "app.controldeck";
 const ACTIVITY: &str = "app.controldeck/.MainActivity";
 /// Only the app itself and adb can read this folder on Android 11 and newer.
 const PAIR_FILE: &str = "/sdcard/Android/data/app.controldeck/files/pair.txt";
+const GLOSSARY_FILES: &str = "/sdcard/Android/data/app.controldeck/files";
+const GLOSSARY_EN: &str = "/sdcard/Android/data/app.controldeck/files/global-en.ini";
+const GLOSSARY_LOCALIZED: &str = "/sdcard/Android/data/app.controldeck/files/global-localized.ini";
 const PLATFORM_TOOLS: &str = "https://dl.google.com/android/repository/platform-tools-latest-windows.zip";
 const NO_WINDOW: u32 = 0x0800_0000;
 
@@ -60,6 +63,22 @@ impl Adb {
     pub fn link(&self, serial: &str, port: u16) -> Result<(), String> {
         let p = format!("tcp:{port}");
         self.on(serial, &["reverse", &p, &p], 5).map(drop)
+    }
+
+    /// The tablet's UI language, used to pick the matching game localization.
+    pub fn locale(&self, serial: &str) -> Option<String> {
+        self.on(serial, &["shell", "getprop", "persist.sys.locale"], 5)
+            .ok()
+            .map(|s| s.trim().to_owned())
+            .filter(|s| !s.is_empty())
+    }
+
+    /// Copies the selected game `global.ini` pair into the app's own USB folder.
+    /// MainActivity reloads them in onNewIntent/onResume.
+    pub fn push_glossary(&self, serial: &str, english: &Path, localized: &Path) -> Result<(), String> {
+        self.on(serial, &["shell", "mkdir", "-p", GLOSSARY_FILES], 10)?;
+        self.on(serial, &["push", &english.to_string_lossy(), GLOSSARY_EN], 30)?;
+        self.on(serial, &["push", &localized.to_string_lossy(), GLOSSARY_LOCALIZED], 30).map(drop)
     }
 
     /// The installed version of Control Deck, or None when it is not there.

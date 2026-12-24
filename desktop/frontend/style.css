@@ -646,6 +646,46 @@ body:has(#usb:not([hidden]) #step-game[data-state="now"]):has(#usb .note:not(:em
 #no-deck { color: var(--amber); }
 .at-start { margin-top: auto; padding-top: 4px; }
 
+/* Russian words are longer than the English originals: keep the fixed-size
+   Link window free of horizontal/vertical scrollbars without ellipsing the
+   step titles or the installed version. Only Russian needs this compaction. */
+html[lang="ru"], html[lang="ru"] body { max-width: 100%; overflow-x: hidden; }
+html[lang="ru"] header {
+  gap: 5px;
+  padding-inline: 12px;
+}
+html[lang="ru"] .ways { flex: 1 1 auto; min-width: 0; }
+html[lang="ru"] .ways button {
+  gap: 6px;
+  min-width: 0;
+  padding: 0 8px 0 12px;
+}
+html[lang="ru"] .ways button + button { padding-left: 9px; }
+html[lang="ru"] .ways button > span { min-width: 0; overflow: hidden; }
+html[lang="ru"] .ways :is(b, small) { overflow: hidden; text-overflow: ellipsis; }
+html[lang="ru"] .ways small { font-size: 11px; letter-spacing: -.15px; }
+html[lang="ru"] .languages { flex: none; }
+html[lang="ru"] .languages button { padding-inline: 6px; font-size: 12px; }
+html[lang="ru"] .step[data-state="done"] h2 {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: 13.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html[lang="ru"] .step[data-state="done"] .text { flex: 0 1 auto; min-width: 0; font-size: 12.5px; }
+html[lang="ru"] .step[data-state="done"] .keys { flex: none; }
+html[lang="ru"] .step[data-state="done"]:has(.note:not(:empty)) {
+  grid-template-columns: 21px minmax(0, max-content) minmax(0, 1fr) auto;
+}
+html[lang="ru"] .step[data-state="done"] :is(button, select) {
+  padding-inline: 8px;
+  font-size: 12.5px;
+}
+html[lang="ru"] .settings { gap: 6px; font-size: 12.5px; }
+html[lang="ru"] label { white-space: nowrap; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; }
   .wire::after { display: none; }
