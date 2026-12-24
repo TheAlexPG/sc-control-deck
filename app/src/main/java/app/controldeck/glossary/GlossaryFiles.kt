@@ -27,7 +27,12 @@ object GlossaryFiles {
         val pair = findPair(context, languageTag) ?: return null
         val (en, localized) = pair
         val loaded = parseFiles(en, localized) ?: return null
-        return Loaded(loaded, localized.parentFile?.name?.takeIf { it.isNotBlank() } ?: localized.name, localized)
+        // The app-folder transfer names are global-localized.ini / global.ini;
+        // don't show the generic parent folder name ("files") in the status line.
+        val label = if (localized.name.equals(LOCALIZED, ignoreCase = true) || localized.name.equals("global.ini", ignoreCase = true)) {
+            "global.ini"
+        } else localized.parentFile?.name?.takeIf { it.isNotBlank() } ?: localized.name
+        return Loaded(loaded, label, localized)
     }
 
     fun parseFiles(english: File, localized: File): GameGlossary? {
