@@ -278,6 +278,12 @@ object RussianStrings : Strings {
     override val connect = "Подключить"
     override val demo = "Демо"
     override val language = "Язык"
+    override val gameLanguage = "Локализация игры"
+    override val gameLanguageMissing = "global.ini игры не найден. Скопируйте его на планшет или выберите файл."
+    override val gameLanguageChoose = "Выбрать global.ini"
+    override val gameLanguageChooseEnglish = "Выбрать английский global.ini"
+    override val gameLanguageClear = "Очистить"
+    override fun gameLanguageReady(file: String, terms: Int) = "Используется {file}: {terms} игровых строк".replace("{file}", file).replace("{terms}", grouped(terms.toLong()))
     override val effects = "Эффекты экрана"
     override val aboutTitle = "О приложении"
     override val aboutControl = "Control Deck считывает данные игры через официальный Telemetry API и отправляет действие, только когда вы нажимаете кнопку."

@@ -278,6 +278,12 @@ object UkrainianStrings : Strings {
     override val connect = "З'єднати"
     override val demo = "Демо"
     override val language = "Мова"
+    override val gameLanguage = "Локалізація гри"
+    override val gameLanguageMissing = "global.ini гри не знайдено. Скопіюйте його на планшет або виберіть файл."
+    override val gameLanguageChoose = "Вибрати global.ini"
+    override val gameLanguageChooseEnglish = "Вибрати англійський global.ini"
+    override val gameLanguageClear = "Очистити"
+    override fun gameLanguageReady(file: String, terms: Int) = "Використано {file}: {terms} ігрових рядків".replace("{file}", file).replace("{terms}", grouped(terms.toLong()))
     override val effects = "Ефекти дисплея"
     override val aboutTitle = "Про апку"
     override val aboutControl = "Control Deck читає стан гри через офіційний Telemetry API і надсилає дію лише тоді, коли ти натискаєш кнопку."

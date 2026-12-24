@@ -192,6 +192,12 @@ interface Strings {
     val connect: String
     val demo: String
     val language: String
+    val gameLanguage: String
+    val gameLanguageMissing: String
+    val gameLanguageChoose: String
+    val gameLanguageChooseEnglish: String
+    val gameLanguageClear: String
+    fun gameLanguageReady(file: String, terms: Int): String
     val effects: String
     val aboutTitle: String
     val aboutControl: String

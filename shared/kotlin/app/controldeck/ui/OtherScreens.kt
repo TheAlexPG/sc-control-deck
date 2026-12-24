@@ -334,6 +334,29 @@ fun LinkScreen(frame: State<DeckState>, model: DeckViewModel) {
                     DeckText(if (settings.effects) str.on else str.off, color = ink, weight = FontWeight.Bold)
                 }
             }
+            if (!model.browser && model.chooseGlossary != null) {
+                val glossary by model.glossaryStatus.collectAsStateWithLifecycle()
+                Spacer(Modifier.height(14.dp))
+                DeckText(str.gameLanguage, size = 16.sp, color = c.accent, weight = FontWeight.Bold)
+                Spacer(Modifier.height(5.dp))
+                DeckText(
+                    if (glossary.terms > 0) str.gameLanguageReady(glossary.fileName, glossary.terms)
+                    else if (glossary.needsEnglish) str.gameLanguageChooseEnglish
+                    else str.gameLanguageMissing,
+                    Modifier.fillMaxWidth(), size = 15.sp, color = c.inkDim, lines = 5,
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.height(48.dp), gutter) {
+                    DeckButton(
+                        if (glossary.needsEnglish) str.gameLanguageChooseEnglish else str.gameLanguageChoose,
+                        { model.chooseGlossary?.invoke() },
+                        Modifier.weight(1f).fillMaxHeight(),
+                    )
+                    if (glossary.terms > 0 || glossary.needsEnglish) {
+                        DeckButton(str.gameLanguageClear, model::forgetLanguage, Modifier.weight(1f).fillMaxHeight())
+                    }
+                }
+            }
         }
     }
     val about = @Composable { modifier: Modifier, fill: Boolean ->

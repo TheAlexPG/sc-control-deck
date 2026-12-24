@@ -278,6 +278,12 @@ object EnglishStrings : Strings {
     override val connect = "Connect"
     override val demo = "Demo"
     override val language = "Language"
+    override val gameLanguage = "Game localization"
+    override val gameLanguageMissing = "No game global.ini found. Copy it to the tablet or choose the file."
+    override val gameLanguageChoose = "Choose global.ini"
+    override val gameLanguageChooseEnglish = "Choose English global.ini"
+    override val gameLanguageClear = "Clear"
+    override fun gameLanguageReady(file: String, terms: Int) = "Using {file}: {terms} game strings".replace("{file}", file).replace("{terms}", grouped(terms.toLong()))
     override val effects = "Display effects"
     override val aboutTitle = "About"
     override val aboutControl = "Control Deck reads the game through the official Telemetry API and sends an action only when you press a key."
